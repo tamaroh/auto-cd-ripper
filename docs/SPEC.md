@@ -89,9 +89,19 @@ State examples: `IDLE` → `DETECTED` → `IDENTIFYING` → `RIPPING` → `VERIF
 - **Security:** least privilege; secrets via secured OS facilities/config not Git; no untrusted metadata passed into executable command strings; path traversal defense.
 - **Maintainability:** adapters behind interfaces, testable without drive/network; docs capture real device test results.
 
+### 6.1 Rip quality policy selected by the user (2026-12-29)
+
+The user selected **A: preserve uncorrected engine output and qualify external verification with its offset**. This is a quality-policy decision, not engine adoption, Phase 1 completion, or permission to implement Phase 2.
+
+- Preserve the original extraction without sample shifting, padding, synthesis or repair. Require all intended tracks, independently decodable FLAC, the expected format and every track's independent TOC sample count. Truncated/short/missing/error output remains failed or incomplete and must not be published.
+- Record storage read offset and verification offset separately. Current evidence for the authorized DW316/test disc is uncorrected storage and external verification at +6 samples (about 0.136 ms). Do not generalize that value to other drives/firmware/discs without evidence.
+- An AR/CTDB match is reported with the verification offset and with **disc-edge recovery unproven**. The user accepts this boundary limitation for policy A; the system must not claim reference-aligned, sample-complete edge recovery. A native +6 output that is 6 samples short still fails the length gate and is not an alternative successful artifact.
+- Preserve completed audio, existing partial files and logs on failure/stop. The retention requirement is unchanged; an engine cancellation path that deletes in-progress audio is not automatically acceptable because A was selected.
+- External comparison unavailable/not found/nonmatching remains explicitly unverified/review-required with artifacts retained. Do not automatically publish errors, incomplete output or review-required jobs. Publication policy and later implementation remain separate approvals.
+
 ## 7. Acceptance criteria
 
-MVP (manual CLI): one physically tested disc yields one FLAC per track, no truncated audio, clear logs and exit status; does **not** write to Navidrome library yet. Next increments: identifiable album and tags, verified SMB staging/publication, Navidrome playback, reliable watcher, auto-eject and reboot persistence. See `PLAN.md`.
+MVP (manual CLI): one physically tested disc yields one FLAC per track, no truncated audio under the independent count/length checks and explicit quality policy in §6.1, clear logs and exit status; does **not** write to Navidrome library yet. Next increments: identifiable album and tags, verified SMB staging/publication, Navidrome playback, reliable watcher, auto-eject and reboot persistence. See `PLAN.md`.
 
 ## 8. Open questions / decisions for later
 
@@ -100,7 +110,7 @@ MVP (manual CLI): one physically tested disc yields one FLAC per track, no trunc
 3. Which FLAC tagger reliably writes Vorbis comments and embedded cover art?
 4. Which SMB UNC path/account works from unattended Task Scheduler and has appropriate permissions?
 5. Destination naming and how to handle compilations, multi-disc releases, Japanese names, and corrections (e.g. KIRINJI vs キリンジ).
-6. Which rip-quality threshold is required to auto-publish and when should failure eject?
+6. Storage quality policy A is selected in §6.1. Final automatic-publication thresholds and failure-eject behavior remain to decide; this policy does not authorize publication or implementation.
 7. Navidrome scan timing and whether manual scan trigger is available and needed.
 8. Is local free disk space sufficient for staging/retry queues? Protect against uncontrolled growth.
 9. Should notifications be console/log only first, then Slack after credentials/config are securely supplied?

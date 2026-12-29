@@ -7,32 +7,53 @@ This plan starts from documented assumptions, not a working implementation. **Do
 - [x] PowerShell lists the USB CD-ROM device and disc presence using `Get-CimInstance Win32_CDROMDrive`.
 - [x] PowerShell `Shell.Application` ejects the tray for the correct drive letter.
 - [ ] Verify identification by device identity rather than assuming a fixed drive letter.
-- [ ] Confirm detection with audio CD inserted, no disc, and non-audio disc.
+- [x] Confirm audio-CD presence and empty-tray identification on the currently authorized PC/DW316. Empty CIM=False and independent TOC exit 1 were measured without extraction/ejection.
+- [x] Confirm safe exclusion of a user-reported DVD after explicit permission/insertion: CIM media present, drive list exit 0, independent TOC exit 1/no actual audio tracks; no extraction. Actual data-CD identification remains untested. No Blu-ray test on DW316.
 
 **Exit:** reproducible detection and eject commands on Olivia, with errors clearly distinguishable.
 
-## Phase 1 — CLI ripping engine spike (research complete; device validation pending)
+## Phase 1 — CLI ripping engine spike (closeout recommended; user approval pending)
 
-**Status (2026-12-29):** Candidate comparison and manual validation plan are documented. No ripping engine has been selected or tested on DW316; Phase 1 remains open. `freaccmd` 1.1.7 is the first validation candidate, not an approved engine.
+**Status (2026-12-29):** Policy A is user-selected. Normal extraction, independent FLAC/TOC checks, offset-qualified external matching, bounded failures/stops and empty/DVD preflight are measured on the authorized current PC/DW316. The original audio CD has now been restored: CIM media present and independent TOC exit 0 in 0.053 s, matching all 11 original tracks, with no rip/eject/write. Recommend closing this spike and conditionally adopting freaccmd 1.1.7 for a narrowly scoped Phase 2 only after the user's explicit approval. Actual data CD/problematic media, nonzero in-progress forced-stop preservation and track-9 player cause remain unverified and carried forward; no more open-ended device tests are requested. Phase 1 closure, engine adoption and Phase 2 implementation are not yet approved.
 
-See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md) and [device test record template](PHASE1-DEVICE-RESULT-TEMPLATE.md).
+See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), [original device results](PHASE1-DEVICE-RESULTS.md), [failure/quality and offset results](PHASE1-FAILURE-QUALITY-RESULTS.md), [Console Ripper comparison](PHASE1-CUETOOLS-COMPARISON.md), [user decision brief](PHASE1-DECISION-BRIEF.md), [stop validation](PHASE1-STOP-RESULTS.md), [operator checklist](PHASE1-OPERATOR-CHECKLIST.md), [playback/media results](PHASE1-PLAYBACK-MEDIA-RESULTS.md), [closeout recommendation and residual risks](PHASE1-CLOSEOUT-RECOMMENDATION.md), and [device test record template](PHASE1-DEVICE-RESULT-TEMPLATE.md).
 
 - [x] Research Windows-native CLI candidates, documented maintenance/release information, official install sources and licensing evidence, including CUETools/CUERipper command-line feasibility and unresolved distribution/license checks.
 - [x] Compare documented/source-level support for CD-DA enumeration, unattended CLI use, subprocess lifecycle, exit codes/logs, FLAC, error correction and optional AccurateRip; record gaps separately from device evidence.
-- [x] Prepare manual validation steps, source-confirmed command examples, failure/timeout/cancel cases, output verification and adoption gates. Commands remain unexecuted.
-- [ ] Validate the downloaded package, exact binary version, dependencies, license terms and reproducible read settings.
-- [ ] Run on DW316 with one **user-authorized** standard audio CD; verify real track enumeration, zero GUI interaction during execution, errors/logs and subprocess cleanup.
-- [ ] Verify number of tracks, playback, FLAC decodability, sample counts/duration and any available independent verification result.
-- [ ] Document executed commands, settings, versions, duration and raw logs; select an engine or explain the blocker.
+- [x] Prepare manual validation steps and source-confirmed command examples; record exact executed arguments and profile snapshots separately from unexecuted plans.
+- [x] Check the official portable package, binary version/signature, included dependencies/license documents, and recognition of the isolated named read-settings profile.
+- [x] Manually run one track and a full **user-authorized** CD on DW316 to new local output directories; record successful process exit codes and logs.
+- [x] Verify all 11 FLAC files by independent decoding and format/sample-count comparison with an independently read TOC; verify before/after TOC equality.
+- [x] Compare track 1 with separate uncorrected reads: validated PCM MD5 and FLAC SHA-256 match. A later full +6-offset reread matches the original whole PCM after skipping its first 6 samples, but is 6 samples short overall; this is a failed length gate.
+- [x] Record the user's Windows Media Player listening report and confirmation that generation required no special operation; later direct CLI probes also required no GUI actions.
+- Carried risk: track-9 ending/timer/restart-dependent playback report. Local file checks found no length/hash/decode defect evidence; played-file identity/player cause remain unconfirmed, not marked passed.
+- [x] Measure invalid inputs/output errors, internal timeout, external deadline, Ctrl+C, device release and safe retry. Detect truncated output by independent TOC length even when exit and FLAC decoding pass.
+- [x] Measure authorized empty-tray preflight: CIM media absent, drive list exit 0, independent TOC exit 1/error in 0.044 s; no extraction, write or eject.
+- [x] Perform user-authorized DVD read-only preflight after insertion report: CIM media present, list exit 0, independent TOC exit 1/no actual audio tracks in 0.038 s; no timeout, extraction, content listing/copy, playback, write or eject. User-reported medium and machine evidence are separate; do not infer exact DVD/data-CD physical type from the failure alone.
+- Carried risk: actual data-CD and problematic-media error behavior is untested. Do not ask the user to hunt for media or mark these cases passed; document mocks/optional separately authorized real checks in Phase 2.
+- [x] Retain the original 11 empty temp files; prove manifest-backed, path-checked quarantine of an empty temp on a disposable copy without changing audio. The specific cause of the leftover files remains unproven.
+- [x] Verify independent AR/CTDB behavior: original audio matches all 11 AR v2 tracks at verification offset +6; 0/-6 do not. Native read offset +6 is demonstrably applied and matches AR v2 without a verifier offset.
+- [x] Execute the bounded track-11 +6-offset PCM WAV diagnostic: exit 0 in 33.313 seconds, valid RIFF PCM but 9,987,174 samples (6 short), exactly matching independently decoded corrected FLAC. Original 22 audio files unchanged.
+- New WAV/mixed-CUE direct DB verification was not performed. Retain that limitation; do not request network permission or repeat DB queries for the same independently matching PCM as a next step.
+- [x] Receive the user's selection of A via Dot and record it in SPEC §6.1. Preserve uncorrected output with full count/length checks and verification offset +6; explicitly accept unproven disc edges. Native +6 short output stays failed. This does not select the engine or authorize Phase 2.
+- [x] Measure a non-Ctrl+C stop approach without weakening retention: single-track process naturally finishes after a stop request; no next track starts. Forced termination of the owned process retains completed audio, observed output/temp/logs; TOC and original 23 audio files stay intact. Independent checks distinguish valid-but-short timeout output and canceled jobs with complete individual audio.
+- Carried risk: forced-stop target was already complete, so arbitrary nonzero in-progress file preservation and crash/power-loss behavior remain unproved. Keep boundary stop as the normal method, avoid destructive Ctrl+C, preserve existing files/logs; test stop races and rejection of canceled jobs after approval. No retention waiver.
+- [x] Inspect official CUETools Console Ripper 2.2.6 package, bundled licenses, actual Usage, boundary/metadata/eject/cancel code paths. Positive-offset tail padding and lack of a confirmed offline CLI path prevent a qualifying device comparison under current constraints; partial-output finalization is unproven.
+- [x] Map measured evidence to SPEC and present the A/B quality tradeoffs plus one consolidated operator checklist. Existing alternatives do not currently prove both edge recovery and interruption preservation.
+- [x] Confirm the user-restored original audio CD by targeted CIM and independent TOC; same 11-track TOC, exit 0, no extraction/eject/write.
+- [x] Prepare a closeout recommendation, conditional adoption constraints, carried risks and concrete Phase 2 regression proposals. No fixtures or application code implemented.
+- [ ] Obtain the user's explicit approval to close Phase 1, conditionally adopt freaccmd and begin Phase 2. Stop here; no further drive probes, media requests, implementation or merge.
 
-**Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags. Research and a preferred validation candidate alone do not satisfy this exit. Application scaffolding requires the user's approval of the validated result per AGENTS.md.
+**Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags. Policy A does not legitimize the short corrected output or waive retention. The closeout recommendation asks the user to review the explicit residual risks before approving the next phase. Application scaffolding requires the user's approval of the validated result per AGENTS.md.
 
 ## Phase 2 — TypeScript CLI MVP
 
 - [ ] Initialize Node LTS + TypeScript strict + Vitest; provide documented run/test commands.
 - [ ] Wrap tested rip engine and device PowerShell in adapters, using `spawn`/`execFile` safely.
 - [ ] Manual `rip` command with staging output, clear progress, explicit success/failure.
-- [ ] Unit tests with mocked process/device APIs; manual integration test with DW316.
+- [ ] Unit tests with mocked process/device APIs; manual integration test with DW316 only under the then-authorized media/scope.
+- [ ] After approval, create synthetic non-music FLAC fixtures: 44,100 and 44,094 stereo frames at 44.1 kHz/16-bit/2ch, both independently decodable. For expected 75 sectors ×588, the short fixture must fail length even with mocked exit 0/done/external match; never make it publishable.
+- [ ] After approval, test boundary-stop/exit races, no next-track launch after stop, owned-PID deadlines and preservation of completed/existing partial files/logs. Mock no-media/non-audio/unknown TOC without starting the ripper. See the closeout test matrix.
 - [ ] No automatic ejection, watcher, SMB publish or service installation until these stages are proven.
 
 **Exit:** manual command converts one CD into valid staged FLAC files without GUI.
@@ -85,3 +106,20 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md) a
 - 2026-12-29: Keep code empty initially; Codex begins with a ripping-engine technical spike.
 
 - 2026-12-29: Phase 1 candidate research and validation plan documented; freaccmd is the first device-test candidate. DW316 extraction, quality verification and final engine selection remain pending. No application implementation or unattended setup started.
+- 2026-12-29: User authorized testing on the current Windows PC with DW316 rather than Olivia. One-track and full 11-track normal-path extraction passed independent FLAC/TOC checks; track 1 reread matched. Engine adoption, remaining quality/lifecycle tests and Phase 2 approval remain pending.
+
+- 2026-12-29: Scoped approvals under workspace-write enabled the remaining probes without Full access. Native +6 offset reread exposed a 6-sample final-track shortfall despite AR/CTDB matching. Preserve evidence, hold adoption/Phase 1 completion, and review boundary handling and partial-audio retention before choosing the next experiment. No Phase 2 or persistence started.
+
+- 2026-12-29: Final-track WAV reproduced the +6 boundary shortfall, so do not repeat the same full-disc rip or treat it as a FLAC-only encoder defect. Keep adoption blocked; inspect an alternative candidate's boundary/retention behavior before designing another device comparison. No inferred tail padding, implementation, or publication.
+
+- 2026-12-29: Console Ripper help-only probe succeeded without CD extraction. Do not execute its unconditional metadata lookup or zero-padding path as a cure for the missing tail. Keep adoption pending; prepare an official-capability inquiry or identify another documented CLI route before any further device comparison. No metadata/network permission expansion requested.
+
+- 2026-12-29: Pause new reads, network-permission requests and supplier inquiries while the user chooses the quality threshold in PHASE1-DECISION-BRIEF.md. SPEC does not explicitly require absolute offset/lead-out overread, but no-truncation at reference-aligned edges is unproven. A quality choice alone does not resolve retention/error/media gates or authorize Phase 2. No SPEC change made.
+
+- 2026-12-29: User explicitly selected A via Dot. Updated SPEC without weakening retention. Boundary stop completed in 65.137 s after a request at 3.157 s; forced stop at 37.367 s preserved files but target audio already matched the full baseline, a limitation explicitly recorded. Keep adoption/Phase 1 completion pending operator checks and review; A is not Phase 2 approval.
+
+- 2026-12-29: Recorded user listening/GUI feedback. Track 9 has 11,129,664 decoded samples (252.373333 s), matching TOC/STREAMINFO/PCM MD5; final 1.661 s are zero-valued, with no measured terminal boundary jump into track 10. This does not establish a player cause. Empty-tray test was separately authorized and completed; pause before the next medium.
+
+- 2026-12-29: User inserted a DVD for the authorized read-only identification test. DW316 F: media stayed present; libdiscid returned exit 1/no actual audio tracks in 0.038 s. Safely excluded before extraction, with no content access or eject. Physical DVD type is user-reported, not independently proved. Stop and await the next medium instruction; policy A and adoption hold unchanged.
+
+- 2026-12-29: Original authorized CD restored after DVD; exact independent TOC matches, 0.053 s/exit 0, no ripping. Recommend a bounded Phase 1 closeout and conditional freaccmd selection under policy A, retaining all unverified limits. Prepared synthetic non-music valid-short FLAC regression plan only; await explicit user approval before Phase 2 implementation or merge.
