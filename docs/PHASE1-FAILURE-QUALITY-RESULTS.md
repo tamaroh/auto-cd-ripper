@@ -1,0 +1,141 @@
+# Phase 1：異常系・中断・外部精度照合の追加検証
+
+実施日：2026-12-29。対象はユーザーが許可した現在のWindows PC、DW316、同じ試験用CD。Phase 2、常駐化、SMB公開、既存ライブラリ変更、Full accessは使用していない。
+
+状態：異常系・中断後復帰・外部照合・読取offset付き全曲再読を実測済み。**offset +6の再読で最終曲が6サンプル短く、TOC長検査は不合格。正式採用とPhase 1完了は保留。**
+
+## 実行範囲と保全
+
+実行はworkspace-write／on-request／auto_reviewを維持し、実機アクセスを必要とする実験だけを対象限定で承認申請した。公式ツールの取得と照合データへのネットワーク接続は別に許可を取得した。設定は各専用portableコピー内だけに保存し、OSやドライブの恒久設定は変更していない。
+
+各試行は新規の作業用フォルダーで実施し、同じドライブへの操作は逐次実行した。停止対象は実験自身が起動したPIDとその子だけ。元の検査済み11曲はハッシュ比較で不変を確認。ログ・部分出力・ダミーファイル・中断結果はローカルに保持する。
+
+## 無効入力・出力エラー
+
+| 試験 | 終了コード | 秒 | 実測と判断 |
+|---|---:|---:|---|
+| 存在しないエンコーダー | -2 | 0.619 | stdoutに未対応の診断、音声出力なし |
+| 存在しないドライブ999、入力曲なし | -2 | 0.620 | 先頭ドライブにfallbackする警告を確認。入力を指定しなかったため抽出は未実施 |
+| 11曲の盤でtrack 99を指定 | -1 | 0.722 | 曲を処理できない診断、音声出力なし |
+| 出力親ディレクトリの代わりに通常ファイルを指定 | -1 | 0.829 | 出力作成不能の診断。作業用のブロッカーファイルは不変 |
+| 既存出力と同名のダミーにFLACファイル変換 | 0 | 1.392 | 確認なしでダミーを上書き。変換元と元アルバムは不変 |
+
+衝突試験はCD抽出ではなく既存FLACからのファイル変換で行った。自作の非音声ダミーを置いた専用出力先だけを対象にし、既存音楽への上書き試験はしていない。公開ソースにもconsole実行時の上書き確認省略経路がある。[convert.cpp](https://github.com/enzo1982/freac/blob/v1.1.7/src/jobs/engine/convert.cpp)
+
+エラーはstderrだけでなくstdoutにも出た。将来の呼び出し側は両方を保存し、ドライブ一覧との厳密な対応、新規で空の出力先、曲数・形式・長さの検査を必須にする。fallback警告を正常なドライブ選択として扱わない。
+
+主な再現引数（出力先は必ず試験専用、既存入力は読み取りのみ）：
+
+```text
+--config=phase1-probe --encoder=phase1_nonexistent -d <new-output> <validated-input.flac>
+--config=phase1-probe --drive=999
+--config=phase1-probe --encoder=flac --drive=<confirmed-device> --track=99 --timeout=5 -d <new-output> --pattern=<track>
+--config=phase1-probe --encoder=flac --drive=<confirmed-device> --track=1 --timeout=5 -d <scratch-blocker-file> --pattern=<track>
+--config=phase1-probe --encoder=flac --threads=1 -d <scratch-collision-output> --pattern=<filename> <validated-input.flac>
+```
+
+## タイムアウトとキャンセル
+
+| 試験 | 実測 | 出力・復帰 |
+|---|---|---|
+| 内蔵timeoutを1秒に設定 | 約8.592秒で終了、**exit 0**。stdoutにtimeout／曲スキップの警告とdone | 8,491-byteのFLAC。独立デコード検査もexit 0だが、5,512 samplesしかなく、期待12,199,236 samplesと不一致 |
+| 外側の期限3秒 | 約3.256秒で起動したプロセスツリーを強制停止。停止フラグあり、取得終了コード-1 | 0-byte FLACを保持、デコード検査はexit 1。直後の独立TOC取得は成功 |
+| 通常のCtrl+C | 作成した専用端末セッションだけにCtrl+Cを送信し、abortedを観測。端末exit 1、shellのfinallyでnative exit -1を記録 | エンジンが中断中の01.flacを削除し、空のtempだけ残した。ログを保持 |
+| 中断後の通常再試行 | 新規出力先で1曲目が65.333秒、exit 0、FLAC検査合格 | 12,199,236 samples、PCM MD5とFLAC SHA-256が元の1曲目と一致 |
+
+各異常系の終了直後に子プロセス残留がないことを確認し、一連の異常系後のfreaccmd残留もなかった。Ctrl+C後も次の抽出開始前に既存freaccmdがいないことを確認し、再試行が成立した。
+
+内蔵timeoutは、ソース上も読取呼び出しから戻った後に時間を判定している。値を1秒にしても処理全体を1秒で打ち切る保証はない。外側の期限が別途必要。[worker.cpp](https://github.com/enzo1982/freac/blob/v1.1.7/src/engine/worker.cpp)
+
+**exit 0、done、FLACデコード合格、非ゼロサイズをすべて満たしても、曲が完結しているとは限らない。** 今回はTOC期待サンプル数によって、約0.125秒しかない不完全出力を確実に除外できた。
+
+また、通常キャンセルではエンジン自体が部分音声を削除する。呼び出し側が「中断中の全音声も必ず保持する」と約束してはいけない。完成済みの曲と診断は保持できるが、途中音声の厳密な保持を必須とする場合は採用条件の再検討が必要。
+
+## 0-byte tempの扱い
+
+元のアルバムに残った11個は保存した。衝突試験でできた別コピー上のtempだけを対象に、以下を実測した。
+
+1. 処理が終了していること、名前がNN.flac.temp、サイズ0であることを確認。
+2. 移動元と移動先の解決済み絶対パスが専用試験フォルダー内に留まり、移動先が未存在であることを確認。
+3. LiteralPath指定で隔離先へ移動し、マニフェストを保存。削除はしない。
+4. 音声FLACのハッシュが不変で、空tempも隔離先に残っていることを確認。
+
+この手順は「安全な隔離」の検証であり、非ゼロの部分出力を自動削除する規則ではない。FLAC taggerのソースにはmetadata更新用の.temp処理があるが、今回空のtempが残った具体的原因までは確定していない。[FLAC tagger](https://github.com/enzo1982/boca/blob/v1.0.6/components/tagger/flac/flac.cpp)
+
+## 外部精度照合
+
+公式[CUETools 2.2.6](https://github.com/gchudov/cuetools.net/releases/tag/v2.2.6) ZIP（4,129,596 bytes）を取得し、公開SHA-256 `103b209502935c911f2162a5babfb21550476413aee13d88187e39783a2a2e32` と一致を確認した。CUETools.ARCUE.exeのSHA-256は `d0ec0ac91c5f77349f83795702885c6fa16e0a57a7854c314c87c7872cb03b47`。同梱License.txtで本体GPL v2以降を確認し、依存部品の条件とは区別する。ランタイムの追加インストールは不要だった。
+
+ARCUEのソースでVerify／NoAudio、ARログ・タグ書込み無効、metadata検索なしの経路を確認した。元アルバムとは別の音声コピーとCUEに対して実行し、全実行後も入力コピーのハッシュが不変であることを確認した。[ARCUEソース](https://github.com/gchudov/cuetools.net/blob/v2.2.6/CUETools.ARCUE/Program.cs)
+
+| 照合条件 | AccurateRip | CTDB | ツールexit |
+|---|---|---|---:|
+| 未補正の元抽出、offset指定なし | DB登録あり、全11曲No match | 初回は通信timeout | 0 |
+| 同じコピー、検証時のoffset +6 | **全11曲AccurateRip v2一致**。曲3はconfidence 60、他10曲は61 | 再試行では全11曲一致、主なアルバム候補は705/712 | 0 |
+| 同じコピー、検証時のoffset -6（対照） | 全11曲No match | 全11曲一致 | 0 |
+
+```text
+CUETools.ARCUE.exe --verbose <copied-album.cue>
+CUETools.ARCUE.exe --verbose --offset 6 <copied-album.cue>
+CUETools.ARCUE.exe --verbose --offset -6 <copied-album.cue>
+```
+
+これは検証時の整列条件の比較であり、元ファイルを補正して書き換えたものではない。CTDBの一致だけで絶対的なoffset整列まで確認したとは扱わず、ARの主判定行を区別する。照合ツール自身も、全曲No matchやDB通信エラーを含むログでexit 0を返すため、終了値だけを正確性の証明に使えない。
+
+初回の日本語通信エラーは文字化けがあり、再試行ではCP932で読み取ってUTF-8で保存した。コンソールの記録は文字列としての保存であり、生バイトと同一とは主張しない。
+
+## 読取offsetの設定と全曲再読
+
+ARCUEの正のwrite offsetは先頭の指定サンプルを飛ばして末尾にゼロを補う実装であることを確認した。CDRipの正のread offsetも対応する先頭位置を進める実装のため、専用portableコピーでread offset +6を試験する。[CUESheet offset処理](https://github.com/gchudov/cuetools.net/blob/v2.2.6/CUETools.Processor/CUESheet.cs)、[CDRip読取処理](https://github.com/enzo1982/boca/blob/v1.0.6/components/decoder/cdrip/cdrip.cpp)
+
+設定キーの識別子は、実測したDrive名 `Dell DVD+/-RW DW316` のWindows UTF-16LEに対するCRC32を8桁の小文字16進数にする公開ソースの規則から導出した。識別子は `58bdcd3a`。個体のシリアル番号ではなく、このモデル名からの導出値である。[Device.GetID](https://github.com/enzo1982/boca/blob/v1.0.6/runtime/common/metadata/device.cpp)、[String.ComputeCRC32](https://github.com/enzo1982/smooth/blob/v0.9.10/classes/misc/string.cpp)、[Number.ToHexString](https://github.com/enzo1982/smooth/blob/v0.9.10/classes/misc/number.cpp)
+
+専用プロファイル `phase1-offset6` のRipper節へ、次を追加した。既存のphase1-probeやユーザーの他の設定は変更していない。
+
+```xml
+<value name="UseOffsetDrive-58bdcd3a">1</value>
+<value name="ReadOffsetDrive-58bdcd3a">6</value>
+```
+
+プロファイルSHA-256は `73515993AF2642631C68257833604F4C63882D0C534B55BEFBE6908B0F02542E`。同じ版の別portableコピーへ配置し、既存設定を変えずに次の全曲試験を実行した。
+
+```text
+--config=phase1-offset6 --encoder=flac --drive=1:0:0 --track=all
+--timeout=600 --threads=1 -d <new-job>/audio --pattern=<track>
+--cuesheet=<new-job>/output.cue
+```
+
+| 検査 | 実測 |
+|---|---|
+| エンジン | 384.435秒、exit 0、11曲、stderrに診断なし |
+| 独立TOC | 再読前後と元の盤のTOCが一致 |
+| 独立FLACデコード・形式 | 全11曲合格、44,100 Hz／16-bit／2ch |
+| 曲1〜10のサンプル数 | 元の独立TOC期待値と一致 |
+| 曲11のサンプル数 | **期待9,987,180、実測9,987,174。6サンプル不足** |
+| 全体の判定 | **FAILED_TOC_LENGTH。成功アルバムとして扱わない** |
+
+設定の実効性をファイルを書き換えず診断するため、両アルバムを独立デコードし、PCMをメモリ上のハッシュへ逐次入力した。元アルバムの先頭6ステレオサンプル（24 bytes）だけを除いた407,382,840 bytesと、今回保存された全PCM 407,382,840 bytesのSHA-256が一致した：`ceb7c456d2c936e7eb43a6e0ebf77ab897bd4c0abd7fa71283f105d1c5746156`。元PCM全体は407,382,864 bytes。末尾のゼロ補完や生PCMファイルの保存はしていない。
+
+従って、配布バイナリでも読取位置が+6進んだことを支持する実測が得られた。一方、末尾6サンプル不足の根本原因は未確定で、補完・修復して成功へ置き換えない。
+
+さらに今回の出力の別コピーをoffset指定なしのARCUEで照合した。3.810秒、exit 0、全11曲AR v2一致（confidence 60/61）、CTDBも全11曲一致だった。しかし先頭に **`Padded some input files to a frame boundary.`** と表示された。照合用コピーの音声ハッシュは前後不変であり、外部検証器が入力を解釈する際の補完と、保存されたファイルの正しい長さは別に判定する。**AR／CTDBの一致は、保存ファイルのTOC長不合格を取り消さない。**
+
+## 採否判断と設計上の学び
+
+freaccmdは手動CLI抽出、全曲の基本的な形式検査、期限・中断後の復帰、読取offset適用と外部精度照合まで実測できた。ただし、この版・設定をそのまま正式採用する判断は保留する。採用ゲートに対する具体的なブロッカーは次の通り。
+
+- offset補正後の最終曲が6サンプル短い。末尾をどう扱うべきか、別設定・版・エンジンの比較を含めて方針をレビューし、必要な再試験を決める。
+- 内蔵timeoutは不完全な有効FLACをexit 0で返した。曲数・TOC長・診断の検査を通らない結果は成功扱いにできない。
+- Ctrl+Cで途中音声が削除される。未完了音声の保持要件とエンジンの挙動を整合させる必要がある。
+
+重要な学びは、プロセス成功・デコード可能性・長さ・外部照合を独立した条件として確認すること。複数の検査が成功しても、別の検査で観測した欠落を隠さない。今回は修正コードや常駐処理を追加せず、採否判断に必要な証拠として止める。
+
+## 残る判断・物理操作
+
+- 人による試聴は未確認。追加の直接CLI試験ではGUI操作を要求されなかったが、初回のユーザー手動実行についての明示確認は未了。
+- 空トレイ、データCD、読み取り困難盤の試験は未実施。無断排出・盤の損傷・既存盤への書込みはしない。
+- 読み取り困難盤での残存エラー検出は未検証。外部DBが使えない場合の採否方針も未決定。
+- 末尾不足への対応、中断途中の音声保持範囲、正式な採用判断はレビューで確定する。境界補完を勝手に仕様化しない。
+
+不一致音源や部分音源を公開せず、失敗を成功扱いしない。Phase 2への移行やPRのマージは行わない。
+

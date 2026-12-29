@@ -11,11 +11,11 @@ This plan starts from documented assumptions, not a working implementation. **Do
 
 **Exit:** reproducible detection and eject commands on Olivia, with errors clearly distinguishable.
 
-## Phase 1 — CLI ripping engine spike (one-disc extraction validated; adoption pending)
+## Phase 1 — CLI ripping engine spike (normal/failure paths measured; offset boundary blocker)
 
-**Status (2026-12-29):** freaccmd 1.1.7 on the user's currently authorized Windows PC and DW316 extracted all 11 tracks. Independent FLAC decoding and TOC sample-count checks passed for every track; track 1 matched a separate read. AccurateRip was disabled for this isolated trial. Listening, explicit confirmation of zero GUI intervention, failure/lifecycle tests and the adoption decision remain open. This is not proof of operation on Olivia.
+**Status (2026-12-29):** freaccmd 1.1.7 on the authorized current Windows PC and DW316 passed the original 11-track FLAC/TOC checks. Failure/timeout/cancel/retry and external AR/CTDB verification are now measured. A native read-offset +6 reread passed decoding and external matching but its final track is 6 samples short of TOC: adoption remains blocked pending a boundary-handling decision. Internal timeout also produced a truncated, decodable FLAC with exit 0. Listening and remaining media/error cases are open. This is not proof of operation on Olivia.
 
-See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), [device validation results](PHASE1-DEVICE-RESULTS.md), and [device test record template](PHASE1-DEVICE-RESULT-TEMPLATE.md).
+See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), [original device results](PHASE1-DEVICE-RESULTS.md), [failure/quality and offset results](PHASE1-FAILURE-QUALITY-RESULTS.md), and [device test record template](PHASE1-DEVICE-RESULT-TEMPLATE.md).
 
 - [x] Research Windows-native CLI candidates, documented maintenance/release information, official install sources and licensing evidence, including CUETools/CUERipper command-line feasibility and unresolved distribution/license checks.
 - [x] Compare documented/source-level support for CD-DA enumeration, unattended CLI use, subprocess lifecycle, exit codes/logs, FLAC, error correction and optional AccurateRip; record gaps separately from device evidence.
@@ -23,14 +23,17 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 - [x] Check the official portable package, binary version/signature, included dependencies/license documents, and recognition of the isolated named read-settings profile.
 - [x] Manually run one track and a full **user-authorized** CD on DW316 to new local output directories; record successful process exit codes and logs.
 - [x] Verify all 11 FLAC files by independent decoding and format/sample-count comparison with an independently read TOC; verify before/after TOC equality.
-- [x] Compare track 1 with a separate read: validated PCM MD5 and FLAC SHA-256 match. Other tracks have not been read twice.
-- [ ] Confirm playback/listening and that no GUI intervention was required during extraction.
-- [ ] Verify engine failure reporting, timeout/cancel, device release and safe retry on the real device; validate detection of residual read errors and incomplete output.
-- [ ] Investigate 11 retained zero-byte FLAC temp files and document safe cleanup without losing evidence.
-- [ ] Verify read-offset/AccurateRip behavior or explicitly decide whether unverified extraction is acceptable; do not infer CD accuracy from FLAC decoding.
+- [x] Compare track 1 with separate uncorrected reads: validated PCM MD5 and FLAC SHA-256 match. A later full +6-offset reread matches the original whole PCM after skipping its first 6 samples, but is 6 samples short overall; this is a failed length gate.
+- [ ] Confirm human playback/listening and the initial user-run extraction's zero GUI intervention. Later direct CLI probes required no GUI actions.
+- [x] Measure invalid inputs/output errors, internal timeout, external deadline, Ctrl+C, device release and safe retry. Detect truncated output by independent TOC length even when exit and FLAC decoding pass.
+- [ ] Verify residual read-error detection with separately authorized problematic media; empty-tray/data-disc cases remain untested.
+- [x] Retain the original 11 empty temp files; prove manifest-backed, path-checked quarantine of an empty temp on a disposable copy without changing audio. The specific cause of the leftover files remains unproven.
+- [x] Verify independent AR/CTDB behavior: original audio matches all 11 AR v2 tracks at verification offset +6; 0/-6 do not. Native read offset +6 is demonstrably applied and matches AR v2 without a verifier offset.
+- [ ] Resolve the native +6 final-track length failure (9,987,174 vs 9,987,180 samples). ARCUE reports frame-boundary padding, so its match does not prove stored length. Do not silently pad or publish the result.
+- [ ] Decide partial-audio retention and offline/unverified policies: Ctrl+C deleted in-progress audio, and verifier exit 0 also occurs for no-match/communication-error results.
 - [ ] Complete the remaining evidence and select an engine or explain the blocker.
 
-**Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags. The current normal-path result alone does not close the remaining quality/lifecycle gates. Application scaffolding requires the user's approval of the validated result per AGENTS.md.
+**Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags. Normal/failure-path and accuracy evidence do not override the unresolved stored-length and retention gates. Application scaffolding requires the user's approval of the validated result per AGENTS.md.
 
 ## Phase 2 — TypeScript CLI MVP
 
@@ -91,3 +94,5 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 - 2026-12-29: Phase 1 candidate research and validation plan documented; freaccmd is the first device-test candidate. DW316 extraction, quality verification and final engine selection remain pending. No application implementation or unattended setup started.
 - 2026-12-29: User authorized testing on the current Windows PC with DW316 rather than Olivia. One-track and full 11-track normal-path extraction passed independent FLAC/TOC checks; track 1 reread matched. Engine adoption, remaining quality/lifecycle tests and Phase 2 approval remain pending.
+
+- 2026-12-29: Scoped approvals under workspace-write enabled the remaining probes without Full access. Native +6 offset reread exposed a 6-sample final-track shortfall despite AR/CTDB matching. Preserve evidence, hold adoption/Phase 1 completion, and review boundary handling and partial-audio retention before choosing the next experiment. No Phase 2 or persistence started.
