@@ -1,38 +1,42 @@
 # auto-cd-ripper
 
-Dell DW316 を使って音楽 CD を **挿入するだけ** で FLAC として取り込み、MusicBrainz でタグ付けし、Olivia-server 上の Navidrome から聴けるようにするための Windows ネイティブ自動化プロジェクト。
+Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。**Phase 2のローカルCLI受入基準を達成し、draft PRの最終レビュー待ち**です。本人は2026-12-29に、外部DB照合を延期してローカル検査とチェックサム計算でPhase 2を区切る選択肢Aを承認しました。[受入記録と残件](docs/PHASE2-CLOSEOUT.md)を参照。
 
-> **状態：設計段階。** 現時点で実装・無人リッピング・音質検証・本番運用は未完了。ソースコードは意図的に未実装。
+最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
-## 理想の使い方
+## 準備と確認
 
-1. Olivia に接続した Dell DW316 に音楽 CD を挿入する。
-2. アプリが挿入を検知し、CD を識別・リッピングする。
-3. FLAC にタグとジャケットを埋め込み、安全に Navidrome のライブラリへ転送する。
-4. 正常完了した CD は自動排出される。Ampsonic などで再生できる。
-5. エラー・候補不一致・重複があれば、データを失わず確認待ちにする。普段の GUI 操作は不要。
+Windows、Node 24 LTS、npm、および別途配置したPhase 1確認済みのfre:ac portable／libdiscid／Xiph flac・metaflacを使用します。バイナリは同梱しません。
 
-## 想定環境
+```powershell
+npm ci --ignore-scripts
+npm run check
+npm run build
+node dist/cli.js --help
+node dist/cli.js devices
+```
 
-- **Olivia**: Windows ホスト。Dell DW316 USB 接続 DVD/CD ドライブ。
-- **Olivia-server**: Olivia 上の Hyper-V / Ubuntu Server。Navidrome は Docker Compose で稼働。
-- **保存先**: Olivia-server の `/srv/music`、Windows から SMB でアクセス。
-- **プレーヤー**: Navidrome / Ampsonic。
-- **検証済み**: PowerShell から DW316 のメディア挿入状態を読み取り、Shell.Application の `Eject` で排出できた（ユーザーの実機確認）。
-- **未検証**: 無人リッピングエンジン、正確な Disc ID、AccurateRip 相当の検証、自動タグ付け品質、SMB 書き込み、サービスアカウント実行。
+config.example.jsonをlocal.config.jsonへコピーし、機器の正確なPNPDeviceID、ツールの絶対パス、専用ローカルstagingRoot、許可済みCDの独立TOCを設定してください。例のTOCは合成テスト用のダミーです。まず読み取り確認だけを行います。
 
-詳細は [設計仕様](docs/SPEC.md)、実装順序は [計画](docs/PLAN.md)、Codex への指示は [AGENTS.md](AGENTS.md) を参照。
+MVPの抽出対象は、光学ドライブが1台だけで、確認済みDW316型・PNP機器・engine列挙が一意に対応する場合に限定します。複数ドライブ、列挙や機器の変化、不明な対応は拒否します。portableは許可リスト21ファイルだけをコピーし、元フォルダーの任意の私有ファイルを持ち込みません。
 
-## 技術方針
+```powershell
+node dist/cli.js probe --config local.config.json
+# 実CDの使用許可とTOC一致を確認した後だけ実行
+node dist/cli.js rip --config local.config.json
+```
 
-TypeScript / Node.js、PowerShell（Windows ドライブ制御）、Vitest を採用。リッピングそのものは実績ある外部エンジンに委譲する（**エンジン未選定**）。MusicBrainz API と Cover Art Archive を用い、FLAC タグの編集は検証後に実装手段を決める。Windows タスクスケジューラによる無人起動は最終段階で実装する。
+抽出先は毎回新規jobとし、失敗・停止時も音声とログを保持します。ripのCtrl+Cは1回目に現在曲の終了を待ち、2回目に所有プロセスを強制停止。validateは1回目に現在ファイルを終えて次へ進まず、offline-arは1回目から所有read-only decoderへ中止要求を出して未完了の計算値を無効化します。
 
-## 進め方
+正常なrip／validate／offline-arでも、外部DB未照合ならexit 2＝review-requiredです。ローカルPhase 2完了として受け入れますが、fresh AR/CTDB一致や自動公開の許可にはしません。exit 1は失敗、3は停止、0はdevices／probeの読取り確認です。
 
-最初は **手動起動した CLI で CD 1 枚を FLAC として取り込み、各曲と終了結果を確認する** スパイクから。成功後にメタデータ、転送、状態遷移、自動検知・排出を段階的に追加する。
+終了確認とpipe回収には別々の期限があります。kill失敗・稼働不明・継承pipeの回収不能なら復旧記録と機器ロックを残し、次のnative処理を止めます。ロックを自動削除して再開しません。
 
-## 安全上の原則
+テストは合成非音楽FLACだけを生成します。独立XiphツールをPATHまたはFLAC_TEST_EXE／METAFLAC_TEST_EXEへ設定してからnpm testを実行します。生成物・設定・実音声はGitへ追加しません。
 
-既存の音楽ファイルを勝手に上書き・削除しない。未完了ファイルを公開先に置かない。処理が失敗したらローカルにデータ・ログを残し、原因を分かる形で報告する。Git に認証情報、実音源、個人環境固有の秘密情報を追加しない。
+実行結果・設定・設計理由は[Phase 2実装ノート](docs/PHASE2-MANUAL-CLI.md)を参照。[仕様](docs/SPEC.md)、[計画](docs/PLAN.md)、[Phase 1品質条件](docs/PHASE1-CLOSEOUT-RECOMMENDATION.md)を維持します。同じ許可済み11曲の独立検査・全hash一致を[実測済み](docs/PHASE2-INTEGRATION-RESULTS.md)。fresh外部照合は後続バックログへ延期し、review-required・自動公開不可を保ちます。
 
-個人が正当に所有・利用できる音楽 CD のローカル管理を想定。著作権保護技術の回避機能は対象外。
+公式ARCUEのrepair取得・仮想paddingを避ける[AR v2計算](docs/PHASE2-AR-V2-OFFLINE.md)を、独立FLAC検査へ接続しました。`offline-ar --config local.config.json --input-job C:\RippingTrial\completed-job --offset 6` は数値だけを新規jobへ保存し、DB通信しません。保存済みPhase 1記録との11/11一致は歴史的証拠です。dad6ed9時点155テスト、仕上げ後はcheck/build/157テスト合格。[実測・制限](docs/PHASE2-OFFLINE-FLAC-RESULTS.md)を参照。今回の仕上げでは実音声・実機の再検証をしていません。
+
+将来の目標は、CD識別→タグ・アート→安全なSMB公開→Navidrome再生→排出。後続フェーズは別途承認後に進めます。DRM回避や既存ライブラリの上書きは対象外です。
+

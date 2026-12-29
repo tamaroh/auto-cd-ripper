@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.npm-cache/
+.vitest/
+coverage/
+local.config.json
+staging/
+.test-tmp/
+*.flac
+*.raw
+*.wav

@@ -12,9 +12,9 @@ This plan starts from documented assumptions, not a working implementation. **Do
 
 **Exit:** reproducible detection and eject commands on Olivia, with errors clearly distinguishable.
 
-## Phase 1 — CLI ripping engine spike (closeout recommended; user approval pending)
+## Phase 1 — CLI ripping engine spike (approved closed; conditional freaccmd adoption)
 
-**Status (2026-12-29):** Policy A is user-selected. Normal extraction, independent FLAC/TOC checks, offset-qualified external matching, bounded failures/stops and empty/DVD preflight are measured on the authorized current PC/DW316. The original audio CD has now been restored: CIM media present and independent TOC exit 0 in 0.053 s, matching all 11 original tracks, with no rip/eject/write. Recommend closing this spike and conditionally adopting freaccmd 1.1.7 for a narrowly scoped Phase 2 only after the user's explicit approval. Actual data CD/problematic media, nonzero in-progress forced-stop preservation and track-9 player cause remain unverified and carried forward; no more open-ended device tests are requested. Phase 1 closure, engine adoption and Phase 2 implementation are not yet approved.
+**Status (2026-12-29):** The user explicitly approved PR #2 merge, Phase 1 closure, conditional freaccmd 1.1.7 adoption under policy A, and Phase 2 start via Dot. PR #2 was squash-merged at `6566669eb42b19d0190d3c6b0ef64a1361c33763`; the GitHub main/PR state was independently confirmed. All carried risks in the closeout remain unverified, not waived. No Phase 3, auto-eject, watcher, service, SMB or further merge approval was given.
 
 See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), [original device results](PHASE1-DEVICE-RESULTS.md), [failure/quality and offset results](PHASE1-FAILURE-QUALITY-RESULTS.md), [Console Ripper comparison](PHASE1-CUETOOLS-COMPARISON.md), [user decision brief](PHASE1-DECISION-BRIEF.md), [stop validation](PHASE1-STOP-RESULTS.md), [operator checklist](PHASE1-OPERATOR-CHECKLIST.md), [playback/media results](PHASE1-PLAYBACK-MEDIA-RESULTS.md), [closeout recommendation and residual risks](PHASE1-CLOSEOUT-RECOMMENDATION.md), and [device test record template](PHASE1-DEVICE-RESULT-TEMPLATE.md).
 
@@ -41,22 +41,38 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 - [x] Inspect official CUETools Console Ripper 2.2.6 package, bundled licenses, actual Usage, boundary/metadata/eject/cancel code paths. Positive-offset tail padding and lack of a confirmed offline CLI path prevent a qualifying device comparison under current constraints; partial-output finalization is unproven.
 - [x] Map measured evidence to SPEC and present the A/B quality tradeoffs plus one consolidated operator checklist. Existing alternatives do not currently prove both edge recovery and interruption preservation.
 - [x] Confirm the user-restored original audio CD by targeted CIM and independent TOC; same 11-track TOC, exit 0, no extraction/eject/write.
-- [x] Prepare a closeout recommendation, conditional adoption constraints, carried risks and concrete Phase 2 regression proposals. No fixtures or application code implemented.
-- [ ] Obtain the user's explicit approval to close Phase 1, conditionally adopt freaccmd and begin Phase 2. Stop here; no further drive probes, media requests, implementation or merge.
+- [x] Prepare the Phase 1 closeout recommendation, conditional adoption constraints, carried risks and concrete Phase 2 regression proposals. No fixtures or application code existed at that closeout point; the approved Phase 2 slice is recorded below.
+- [x] Receive the user's explicit approval for Phase 1 closure, conditional freaccmd adoption and Phase 2 start; record the PR #2 squash merge above. Later phases and merge of implementation PRs still require separate authorization.
 
 **Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags. Policy A does not legitimize the short corrected output or waive retention. The closeout recommendation asks the user to review the explicit residual risks before approving the next phase. Application scaffolding requires the user's approval of the validated result per AGENTS.md.
 
-## Phase 2 — TypeScript CLI MVP
+## Phase 2 — Local CLI acceptance met (final draft review pending)
 
-- [ ] Initialize Node LTS + TypeScript strict + Vitest; provide documented run/test commands.
-- [ ] Wrap tested rip engine and device PowerShell in adapters, using `spawn`/`execFile` safely.
-- [ ] Manual `rip` command with staging output, clear progress, explicit success/failure.
-- [ ] Unit tests with mocked process/device APIs; manual integration test with DW316 only under the then-authorized media/scope.
-- [ ] After approval, create synthetic non-music FLAC fixtures: 44,100 and 44,094 stereo frames at 44.1 kHz/16-bit/2ch, both independently decodable. For expected 75 sectors ×588, the short fixture must fail length even with mocked exit 0/done/external match; never make it publishable.
-- [ ] After approval, test boundary-stop/exit races, no next-track launch after stop, owned-PID deadlines and preservation of completed/existing partial files/logs. Mock no-media/non-audio/unknown TOC without starting the ripper. See the closeout test matrix.
-- [ ] No automatic ejection, watcher, SMB publish or service installation until these stages are proven.
+**User decision (2026-12-29, approximately 20:52 JST, relayed by Dot):** accept option A for Phase 2 closure: local validation and offline checksum calculation, with fresh external DB comparison deferred. The local acceptance criteria in SPEC §7 are met; PR #3 stays draft for final review. This is not merge/Phase 3/publication approval. `check`, build and 157 tests pass on Node 24.14.1 / Windows. Retain the prior [one-rip measurement and its native-exit limit](PHASE2-INTEGRATION-RESULTS.md), [one offline calculation and historical 11/11 correspondence](PHASE2-OFFLINE-FLAC-RESULTS.md), and [final acceptance record](PHASE2-CLOSEOUT.md). The offline CLI native exit 2 was directly captured. Phase 2 finishing uses synthetic fixtures only: no real-audio decode, optical action, DB query or data submission. AR/CTDB remain not-run, overall review-required and automatic publication prohibited.
 
-**Exit:** manual command converts one CD into valid staged FLAC files without GUI.
+- [x] Initialize Node 24 LTS + TypeScript strict + Vitest, pinned dev dependencies/lockfile, documented build/check/test commands.
+- [x] Implement pinned device/TOC, direct process, independent FLAC and new local staging adapters; no shell argument interpolation. Updated real probe and full normal-path rip integration measured on the same authorized CD.
+- [x] Implement manual `rip`, read-only `probe`/`devices`, existing-file `validate` and numeric-only `offline-ar`, with retained output/logs and explicit failed/stopped/review-required decisions. Clarify exit 2 and command-specific Ctrl+C in help/docs; fix validate's next-file stop boundary and test built CLI handlers with synthetic SIGINT injection.
+- [x] Record the user's choice to defer external comparison outside local Phase 2 acceptance. Keep the [ARCUE restriction](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md), not-run/review-required and no automatic publication; do not pretend DB verification passed.
+- [x] Implement offline AR v2 arithmetic with existing-PCM range proof, public-ID GET description and strict fake-response comparison. The 7a05fc3 prototype added 72 synthetic regressions; live HTTP remains absent and AR-only aggregate matched policy undecided.
+- [x] After Dot's 7a05fc3 review, add offline-ar for completed Phase 2 job files only: full format/length/PCM MD5 validation and a numeric-only sink in the same decode, source/manifest/tool snapshots, final stop gate, JobStore evidence and uncertain-process lease retention. Add 22 synthetic regressions and perform the authorized +6 file calculation once. Historic v2 correspondence is recorded separately from fresh DB matching; actual CRCs/IDs/logs remain private.
+- [x] Keep online adapters disabled and move their requirements to the explicit deferred backlog below. Existing synthetic matched-port tests are not fresh DB evidence.
+- [x] Test mock device/TOC preflight, real independent synthetic FLAC decoding, process deadlines/cancel/races, preservation and built CLI entrypoints.
+- [x] Run project-driven ripping integration once on the same authorized CD/new output with matching pre/post TOC, all 11 decode/format/length checks and PCM/file hash comparison. Record external not-run/review-required and the unrecorded native-exit limitation separately; no extra media or rerip.
+- [x] Generate runtime-only synthetic silence FLAC fixtures: 44,100 and 44,094 stereo frames at 44.1 kHz/16-bit/2ch, both independently decodable. For expected 75 sectors ×588, the short fixture must fail length even with mocked exit 0/done/external match; never make it publishable.
+- [x] Test boundary-stop/exit races, no next-track launch after stop, owned-PID deadlines and preservation of completed/existing partial files/logs. Mock no-media/non-audio/unknown TOC without starting the ripper. See the closeout test matrix.
+- [x] Address PR #3 safety review: fresh single-DW316 CIM/TOC/engine binding, last synchronous spawn gate, bounded post-exit pipe draining/kill confirmation, retained recovery locks and a pinned runtime copy. Initial 20-file preflight correctly blocked unsupported FLAC; add only an identical official Ogg DLL alias (21 placements), test it and verify actual FLAC help before the one real rip. Preserve both failed and passed preflights. Real execution followed Dot's safety re-review.
+- [x] Keep automatic ejection, watcher, metadata, SMB publish and service installation absent.
+- [x] Carry unverified operating limits explicitly: physical Windows Ctrl+C isolation, arbitrary real freaccmd partial writes, actual data-CD/problem media, parent-crash/power-loss/descendant-process and cross-root-lock limits. They are not proved by software-only tests and are not silently waived.
+
+**Local exit met:** manual CLI produces all valid staged FLAC files, independently checks content/length/diagnostics and preserves failures, then computes offline numbers from proven unchanged inputs. Exit 2/review-required is expected without fresh DB verification. Final scope/implementation review remains pending; do not proceed automatically to Phase 3 or merge.
+
+## Deferred online verification backlog — outside local Phase 2 acceptance
+
+- [ ] Confirm AccurateRip prior agreement for this client, HTTPS endpoint compatibility and a bounded transport with no redirect/fallback/unauthorized fields.
+- [ ] Prove CTDB checksum-only response/verification with no parity/repair URL GET, Submit or sample padding/repair.
+- [ ] Identify a safe AR-only/read-only/target-limited path in an approved existing app. PerfectTUNES is only a researched candidate; no compliant execution path, install/run/contact or approval is claimed.
+- [ ] Decide whether AR alone can produce aggregate matched; preserve local gates and separate any future publication approval. All real DB access needs its own approval.
 
 ## Phase 3 — Identification and tagging
 
@@ -123,3 +139,11 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 - 2026-12-29: User inserted a DVD for the authorized read-only identification test. DW316 F: media stayed present; libdiscid returned exit 1/no actual audio tracks in 0.038 s. Safely excluded before extraction, with no content access or eject. Physical DVD type is user-reported, not independently proved. Stop and await the next medium instruction; policy A and adoption hold unchanged.
 
 - 2026-12-29: Original authorized CD restored after DVD; exact independent TOC matches, 0.053 s/exit 0, no ripping. Recommend a bounded Phase 1 closeout and conditional freaccmd selection under policy A, retaining all unverified limits. Prepared synthetic non-music valid-short FLAC regression plan only; await explicit user approval before Phase 2 implementation or merge.
+
+- 2026-12-29: User approved the reviewed PR #2 merge, Phase 1 closure and conditional freaccmd adoption, and authorized Phase 2 only. New branch `feat/phase2-manual-cli` starts from squash main `6566669eb42b19d0190d3c6b0ef64a1361c33763`. First slice adds a safe manual CLI and 29 passing tests at a42ad9e; no new ripping/metadata/publication or unauthorized merge performed.
+
+
+- 2026-12-29: PR #3 review safety fixes: single supported optical device and fresh CIM/TOC/engine binding before each spawn; late boundary-stop gates; separate process/kill/drain limits with uncertain-process lock retention; 20-file archive-derived runtime allowlist and source/copy integrity checks. check/build and 60 software tests pass. No post-review hardware calls, rip or online verification performed; safety re-review comes first.
+
+- 2026-12-29, approximately 20:52 JST: Dot relayed the user's explicit selection of Phase 2 option A: defer fresh external DB verification and close at local checks/offline checksum calculation. Local acceptance is met with the retained 11-track measurements, historical 11/11 v2 correspondence and synthetic regressions. Finish by aligning SPEC/PLAN/README/help, fixing validate's file-boundary stop and passing 157 tests; keep draft review pending, review-required, no publication, no merge or Phase 3.
+
