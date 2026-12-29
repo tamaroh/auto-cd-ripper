@@ -1,6 +1,6 @@
 # Product and technical specification
 
-Status: **Phase 1 approved; Phase 2 manual CLI implementation in progress** (2026-12-29). Later workflow stages remain proposed and unimplemented.
+Status: **Phase 2 local CLI acceptance met; final draft review pending** (2026-12-29). The user selected local closeout with external DB verification deferred. Fresh AR/CTDB remains not-run/review-required; later phases and publication are unapproved.
 
 ## 1. Problem and user experience
 
@@ -101,11 +101,17 @@ The user selected **A: preserve uncorrected engine output and qualify external v
 
 ## 7. Acceptance criteria
 
-MVP (manual CLI): one physically tested disc yields one FLAC per track, no truncated audio under the independent count/length checks and explicit quality policy in §6.1, clear logs and exit status; does **not** write to Navidrome library yet. Next increments: identifiable album and tags, verified SMB staging/publication, Navidrome playback, reliable watcher, auto-eject and reboot persistence. See `PLAN.md`.
+On 2026-12-29 at approximately 20:52 JST, the user explicitly selected Phase 2 option A via Slack, relayed by Dot: defer external DB verification and close Phase 2 at local validation and checksum calculation. This preserves §6.1, retention and the prohibition on automatic publication. See the [acceptance record](PHASE2-CLOSEOUT.md).
+
+Required for this local MVP: one authorized physically tested disc yields every staged FLAC with independent full decode/format/PCM MD5/TOC-length and diagnostic checks; existing inputs remain unchanged; failures/stops preserve artifacts; a completed job can supply PCM directly to offline AR v2 numbers only after the independent gates and before/after source checks pass; strict checks/build/synthetic regressions pass; logs/exit states are explicit. These local criteria are met by the retained measurements and tests. No fresh DB match is required to close this phase.
+
+Exit 2/review-required is an expected locally complete result when fresh comparison is not-run. It is never a failed local check reclassified as success, nor overall validated/published. Historical 11/11 v2 agreement is reproducibility evidence only. Current CLI has no publication functionality. Completion of this phase does not authorize a merge or Phase 3.
+
+Deferred online backlog: AR prior agreement/HTTPS/live-transport safety, CTDB checksum-only lookup without repair/parity/Submit, and a proven safe path in an approved existing application. AR-only aggregate matched policy and automatic-publication thresholds remain undecided. Next product phases require separate approval; their acceptance is outside this local closeout.
 
 ## 8. Open questions / decisions for later
 
-1. Which Windows CLI ripper supports this DW316 unattended, accurately and with robust CLI/logs?
+1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.
 2. How to calculate compatible Disc ID and obtain/review multiple MusicBrainz edition matches?
 3. Which FLAC tagger reliably writes Vorbis comments and embedded cover art?
 4. Which SMB UNC path/account works from unattended Task Scheduler and has appropriate permissions?

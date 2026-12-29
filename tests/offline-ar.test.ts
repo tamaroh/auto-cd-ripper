@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runOfflineAr } from '../src/offline-ar.js';
 import { JobStore } from '../src/staging.js';
 import { StopControl } from '../src/model.js';
@@ -149,4 +150,30 @@ test('built offline CLI returns native 2 with no real optical/network access or 
     '--input-job',s.source,'--offset','6'],timeoutMs:30000});
   expect(r.code,r.stderr).toBe(2);expect(r.stdout).toContain('"calculationValid":true');
   expect(r.stdout).not.toContain('checksums');expect(r.stdout).not.toContain('pcmMD5');
+});
+test.each(['validate','offline-ar'])('built %s handles first SIGINT according to its documented stop boundary',async command=>{
+  const s=await sourceJob(44100,2), cfgPath=path.join(s.root,'stop config.json'), tocPath=path.join(s.root,'toc.txt');
+  const tocText='First track : 1\nLast track : 2\nLength : 300 sectors ( 00:04.00)\nTrack 1 : 150 75 ( 00:01.00)\nTrack 2 : 225 75 ( 00:01.00)\n';
+  await writeFile(cfgPath,JSON.stringify({...s.cfg,expectedTocText:tocText}));await writeFile(tocPath,tocText);
+  const audioDir=path.join(s.root,'audio-only');await mkdir(audioDir);
+  for(let i=0;i<2;i++)await copyFile(s.inputs[i]!,path.join(audioDir,String(i+1).padStart(2,'0')+'.flac'));
+  const counter=path.join(s.root,'decode-count.txt'), preload=path.join(s.root,'emit-stop.mjs');
+  // Inject JS SIGINT at the actual decoder spawn, not a Windows physical keypress.
+  await writeFile(preload,`import cp from 'node:child_process';
+import {syncBuiltinESMExports} from 'node:module';
+import {writeFileSync} from 'node:fs';
+const launch=cp.spawn;let count=0;
+cp.spawn=function(file,args,options){const child=launch(file,args,options);
+if(args.includes('--decode')){writeFileSync(${JSON.stringify(counter)},String(++count));queueMicrotask(()=>process.emit('SIGINT'));}return child;};
+syncBuiltinESMExports();\n`);
+  const before=await Promise.all(s.inputs.map(f=>hashFile(f)));
+  const args=[path.resolve('dist/cli.js'),command,'--config',cfgPath,...(command==='validate'
+    ?['--toc',tocPath,'--audio-dir',audioDir]:['--input-job',s.source,'--offset','6'])];
+  const r=await runProcess({executable:process.execPath,args:['--import',pathToFileURL(preload).href,...args],timeoutMs:30000});
+  expect(r.code,r.stderr).toBe(3);expect(await readFile(counter,'utf8')).toBe('1');
+  const directory=JSON.parse(r.stdout.split(/\r?\n/)[0]!).jobDirectory as string;
+  const result=JSON.parse(await readFile(path.join(directory,'result.json'),'utf8'));
+  expect(result.status).toBe('stopped');
+  if(command==='offline-ar'){expect(result.calculationValid).toBe(false);expect(result.calculation).toBeNull();}
+  expect(await Promise.all(s.inputs.map(f=>hashFile(f)))).toEqual(before);
 });

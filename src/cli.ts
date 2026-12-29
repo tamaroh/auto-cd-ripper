@@ -20,8 +20,13 @@ const help = `auto-cd-ripper (Phase 2 manual CLI)
   offline-ar --config FILE --input-job DIR --offset SAMPLES
                                   existing job FLAC to offline numbers only; no DB query
 
-First Ctrl+C requests stop after the current track; second forces only the owned process.
-Exit: 0 validated/probe, 1 failed, 2 review-required (external check not run), 3 stopped.
+Ctrl+C:
+  rip: first Ctrl+C finishes the current track; second forces only the owned process.
+  validate: first Ctrl+C finishes the current file; second forces only the owned process.
+  offline-ar: first Ctrl+C cancels the owned read-only decoder; partial numbers are invalid.
+Exit: 0 probe/devices, 1 failed, 2 review-required, 3 stopped.
+Exit 2 can mean complete local checks/offline numbers with no fresh AR/CTDB match.
+It never authorizes automatic publication. External DB verification is deferred.
 No online verifier, tags, eject, watcher, service or SMB publication in this slice.
 `;
 function options(args: string[]): Map<string, string> {
@@ -35,8 +40,8 @@ function options(args: string[]): Map<string, string> {
   return result;
 }
 const stop = new StopControl();
-const interrupt = (): void => {
-  if (!stop.requested) { stop.requestBoundary(); process.stderr.write('Stop requested; waiting for the current track.\n'); }
+const interrupt = (unit: 'track' | 'file'): void => {
+  if (!stop.requested) { stop.requestBoundary(); process.stderr.write(`Stop requested; waiting for the current ${unit}.\n`); }
   else { stop.force('cancel'); process.stderr.write('Forced stop requested; preserving remaining files/logs.\n'); }
 };
 async function main(args: string[]): Promise<number> {
@@ -57,7 +62,9 @@ async function main(args: string[]): Promise<number> {
   await checkLocalVolume(config);
   const job = await JobStore.create(config.stagingRoot);
   process.stdout.write(JSON.stringify({ jobDirectory: job.directory }) + '\n');
-  const interruptHandler = command === 'offline-ar' ? () => stop.force('cancel') : interrupt;
+  const interruptHandler = command === 'offline-ar' ? () => {
+    stop.force('cancel'); process.stderr.write('Offline verification cancel requested; preserving evidence.\n');
+  } : () => interrupt(command === 'validate' ? 'file' : 'track');
   process.on('SIGINT', interruptHandler);
   let lease: DeviceLease | undefined;
   try {
@@ -85,6 +92,7 @@ async function main(args: string[]): Promise<number> {
       }
       const runs = [];
       for (const track of toc.tracks) {
+        if (stop.requested) break;
         const audio = await verifyFlac(config.tools, path.join(path.resolve(audioDirectory), String(track.number).padStart(2, '0') + '.flac'), track.number, job.directory, stop.signal, job.run.bind(job));
         runs.push({ track: track.number, audio, process: { code: 0, signal: null, termination: 'none' as const,
           stdout: '', stderr: '', error: null, pid: null, processState: 'not-started' as const, drainComplete: true, safeToReleaseLock: true } });

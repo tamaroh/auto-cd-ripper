@@ -1,6 +1,6 @@
-# Phase 2：手動CLIの最初の実装
+# Phase 2：手動CLIの使い方と制限
 
-2026-12-29。本人がPR #2のマージ・Phase 1終了・freaccmd条件付き採用・Phase 2開始を明示承認。main `6566669eb42b19d0190d3c6b0ef64a1361c33763`を基点とする。これはPhase 2の最初の小さい実装で、全実機結合の完了や後続フェーズの実装ではない。
+2026-12-29。本人がPhase 2の区切りとして、外部DB照合を延期しローカル検査・チェックサム計算までを受け入れる選択肢Aを承認した。[受入基準と証拠](PHASE2-CLOSEOUT.md)は達成、同じdraft PRの最終レビュー待ち。承認済みmain `6566669eb42b19d0190d3c6b0ef64a1361c33763`を基点とし、fresh外部照合・公開・後続フェーズ・マージは承認していない。
 
 ## 使う入口
 
@@ -38,16 +38,22 @@ node dist/cli.js offline-ar --config local.config.json --input-job C:\MyLocalTri
 
 | 終了値 | 意味 |
 |---:|---|
-| 0 | probe/devicesの成功、または全独立条件を満たすvalidated判定 |
+| 0 | 現在のCLIではprobe/devicesの読取り確認に成功 |
 | 1 | 失敗・不完全・期限超過・識別不一致 |
 | 2 | review-required。ローカル検査が通っても外部照合が未実行等 |
 | 3 | 停止要求済み。個別曲が完全でも全盤成功にしない |
 
-**初回sliceにはオンライン外部照合アダプターがない。実際のrip/validateは、ローカル検査が合格しても外部not-runで終了値2になる。** matchedの経路はテストで注入するポートだけ。JSONや任意フラグで実行していない照合を一致へ変更する入口はない。公開機能自体がなく、すべての結果にpublicationImplemented=falseを記録する。
+**本人の決定でfresh外部照合は後続バックログへ延期した。正常なrip/validate/offline-arも外部not-runで終了値2になる。** ローカルPhase 2の正常完了として受け入れるが、外部verifiedや公開許可にはしない。matchedの経路はテストで注入するポートだけ。JSONや任意フラグで実行していない照合を一致へ変更する入口はない。公開機能はなくpublicationImplemented=falseを記録する。
 
-Ctrl+Cの1回目は現在曲の自然終了を待ち、次曲を起動しない。2回目は起動した子プロセスを強制停止する。単曲期限と全体期限は停止要求と別に記録する。音声エンジンはWindowsの別コンソールグループへ隔離し、Ctrl+Cがfreaccmdの削除経路へ直接届くことを避ける設計。unrefはせず、通常はcloseまで待つ。読み取り専用PowerShell照会は、別コンソールでは出力が空になる実測があったため通常のリダイレクト経路を使う。空のJSON出力も成功にしない。
+| コマンド | 最初のCtrl+C | 2回目 |
+|---|---|---|
+| rip | 現在曲を自然終了し、次曲を起動しない | 所有プロセスだけを強制停止 |
+| validate | 現在ファイルの検査を終え、次ファイルへ進まない | 所有読取プロセスだけを強制停止 |
+| offline-ar | 所有read-only decoderへ中止要求。未完了の計算値は無効 | 同じ中止状態を維持 |
 
-job内のevents.jsonl、request/result、ツール版を識別するhash、元のstdout/stderr、音声・残存tempを保持する。原音声の削除・タグ編集・offset補完はしない。独立デコードPCMはカウントとMD5だけに流し、音声として再生・保存しない。0-byte tempも勝手に消さない。
+単曲期限と全体期限は停止要求と別に記録する。ripエンジンはWindowsの別コンソールグループへ隔離し、Ctrl+Cがfreaccmdの削除経路へ直接届くことを避ける設計。物理キーの配送は未検証で、CLI回帰はJSのSIGINT注入である。通常はcloseまで待つ。読み取り専用PowerShell照会は、別コンソールでは出力が空になる実測があったため通常のリダイレクト経路を使う。空JSONも成功にしない。
+
+job内のevents.jsonl、request/result、ツールhash、stdout/stderr、音声・残存tempを保持する。原音声の削除・タグ編集・offset補完はしない。独立PCMは実長・MD5・オフライン数値sinkへだけ流し、再生・保存しない。0-byte tempも勝手に消さない。
 
 プロセス実行期限、kill後の終了確認猶予（既定2秒）、root終了後のpipe drain期限（既定2秒）を分離した。rootのexitだけではabort監視を解除せず、pipeを別プロセスが保持しても無期限にcloseを待たない。回収不能時は読み取り側だけを閉じ、他PIDを停止しない。killのfalse／例外や終了未確認はprocessState=unknown、safeToReleaseLock=falseとし、recovery-required.jsonとロックを残す。新たなnativeコマンドも拒否する。未確認writerのinventoryはサイズ等のsnapshotのみで、変化中の音声hashを保証しない。unknown時だけ監督プロセスの有界復帰のためunrefするが、子の終了は主張せずPIDを残す。
 
@@ -88,12 +94,12 @@ npm test
 
 ツールがPATHにある場合は環境変数を省略できる。重要な実FLAC回帰をツール不在で黙ってskipしない。合成fixtureとログは.test-tmp、実機設定はlocal.config.json、jobはstaging配下でGit対象外。テストの生成物はレビュー用に保持する。実CD音声や合成FLACバイナリはコミットしない。
 
-## 未検証点と次の小さい作業
+## 繰り越す制限
 
 実プロジェクト経由の1回の全曲リッピングと専用プロファイル／最小runtime認識は、[実機結合記録](PHASE2-INTEGRATION-RESULTS.md)で確認した。全11曲のローカル検査とPhase 1出力とのPCM／ファイルhash一致、既存23ファイル不変、未照合review-requiredを確認。ripのnative終了値自体は保存し損ねたため、shellの非ゼロ変換と区別して記録した。実キー入力によるWindows Ctrl+C隔離、オンラインAR/CTDB照合は未検証／未実装。実際のデータCD・困難盤、非ゼロ書込み途中FLAC、9曲目のプレイヤー原因も継承した未検証点。
 
 プロセス停止は直接起動したhandleだけを対象とする。任意の孫プロセスを起動するラッパー、親プロセス強制終了や端末閉鎖、停電時の保全を保証しない。Windowsグループ隔離のため親異常終了時に子が残る可能性も未検証。stale lockがあれば自動で再開・削除せず、プロセスとjobを確認する。これらを常駐化・再起動耐性の実装済み証拠にはしない。
 
-公式ARCUEの[停止理由](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)は維持。Dotの承認後に[オフライン算式](PHASE2-AR-V2-OFFLINE.md)を[既存FLACの独立検査へ接続](PHASE2-OFFLINE-FLAC-RESULTS.md)し、offline-ar CLIを追加した。check/build/10ファイル155テスト合格。同じ許可済み11曲の1回の計算と歴史的v2記録との一致を確認したが、実HTTP clientは提供せず外部not-runを維持する。第三者アクセス合意・HTTPS・CTDB限定取得・AR単独の総合判定はレビュー待ち。Phase 3、タグ、排出、常駐化、SMB、恒久変更、無断マージは含めない。
+公式ARCUEの[停止理由](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)は維持。[オフライン算式](PHASE2-AR-V2-OFFLINE.md)を[既存FLAC検査へ接続](PHASE2-OFFLINE-FLAC-RESULTS.md)し、155テスト時点で実計算を完了した。仕上げ後はcheck/build/10ファイル157テスト合格。本人がローカル基準で区切ることを承認したため、第三者アクセス合意・HTTPS・CTDB限定取得・AR単独総合判定は[後続バックログ](PHASE2-CLOSEOUT.md)とし、今回の合否には含めない。外部not-run／review-required・公開不可は変えない。Phase 3、タグ、排出、常駐化、SMB、恒久変更、無断マージは含めない。
 
 参考：[Node releases](https://nodejs.org/en/about/previous-releases)、[child_process](https://nodejs.org/api/child_process.html)、[Vitest guide](https://vitest.dev/guide/)、[TypeScript strict](https://www.typescriptlang.org/tsconfig/strict.html)。

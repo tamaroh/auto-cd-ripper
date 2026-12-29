@@ -1,6 +1,6 @@
 # auto-cd-ripper
 
-Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。現在は**Phase 2の手動CLIを実装中**。Phase 1は本人承認済みで、freaccmd 1.1.7を品質基準Aのもと条件付き採用しています。
+Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。**Phase 2のローカルCLI受入基準を達成し、draft PRの最終レビュー待ち**です。本人は2026-12-29に、外部DB照合を延期してローカル検査とチェックサム計算でPhase 2を区切る選択肢Aを承認しました。[受入記録と残件](docs/PHASE2-CLOSEOUT.md)を参照。
 
 最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
@@ -26,15 +26,17 @@ node dist/cli.js probe --config local.config.json
 node dist/cli.js rip --config local.config.json
 ```
 
-既存出力は再利用せず、失敗・停止時も音声とログを保持します。Ctrl+Cの1回目は現在曲の終了を待つ通常停止、2回目は起動プロセスの強制停止です。終了値0だけで音質を証明しません。
+抽出先は毎回新規jobとし、失敗・停止時も音声とログを保持します。ripのCtrl+Cは1回目に現在曲の終了を待ち、2回目に所有プロセスを強制停止。validateは1回目に現在ファイルを終えて次へ進まず、offline-arは1回目から所有read-only decoderへ中止要求を出して未完了の計算値を無効化します。
+
+正常なrip／validate／offline-arでも、外部DB未照合ならexit 2＝review-requiredです。ローカルPhase 2完了として受け入れますが、fresh AR/CTDB一致や自動公開の許可にはしません。exit 1は失敗、3は停止、0はdevices／probeの読取り確認です。
 
 終了確認とpipe回収には別々の期限があります。kill失敗・稼働不明・継承pipeの回収不能なら復旧記録と機器ロックを残し、次のnative処理を止めます。ロックを自動削除して再開しません。
 
 テストは合成非音楽FLACだけを生成します。独立XiphツールをPATHまたはFLAC_TEST_EXE／METAFLAC_TEST_EXEへ設定してからnpm testを実行します。生成物・設定・実音声はGitへ追加しません。
 
-実行結果、終了値、設計理由、未検証点は[Phase 2実装ノート](docs/PHASE2-MANUAL-CLI.md)を参照。[仕様](docs/SPEC.md)、[計画・承認記録](docs/PLAN.md)、[Phase 1条件付き採用の条件](docs/PHASE1-CLOSEOUT-RECOMMENDATION.md)も維持します。安全修正後のprobeと、同じ許可済みCDの全11曲のローカル検査・Phase 1出力との全hash一致を[実機結合で確認](docs/PHASE2-INTEGRATION-RESULTS.md)しました。オンライン照合は未実装でreview-requiredのまま、Phase 2全体の完了ではありません。
+実行結果・設定・設計理由は[Phase 2実装ノート](docs/PHASE2-MANUAL-CLI.md)を参照。[仕様](docs/SPEC.md)、[計画](docs/PLAN.md)、[Phase 1品質条件](docs/PHASE1-CLOSEOUT-RECOMMENDATION.md)を維持します。同じ許可済み11曲の独立検査・全hash一致を[実測済み](docs/PHASE2-INTEGRATION-RESULTS.md)。fresh外部照合は後続バックログへ延期し、review-required・自動公開不可を保ちます。
 
-外部照合では、公式ARCUEのrepair取得・仮想paddingを避ける[AR v2計算](docs/PHASE2-AR-V2-OFFLINE.md)を、既存FLACの独立全デコード・完全TOC長・MD5・前後hashへ接続しました。`offline-ar --config local.config.json --input-job C:\RippingTrial\completed-job --offset 6` は数値だけを新規jobへ保存し、DB通信しません。同じ許可済み11曲で1回計算し、保存済みPhase 1のv2値と全曲一致。check/build/155テスト合格。[実装・実測・制限](docs/PHASE2-OFFLINE-FLAC-RESULTS.md)を参照。CTDBと総合外部判定はnot-run／review-requiredのままです。
+公式ARCUEのrepair取得・仮想paddingを避ける[AR v2計算](docs/PHASE2-AR-V2-OFFLINE.md)を、独立FLAC検査へ接続しました。`offline-ar --config local.config.json --input-job C:\RippingTrial\completed-job --offset 6` は数値だけを新規jobへ保存し、DB通信しません。保存済みPhase 1記録との11/11一致は歴史的証拠です。dad6ed9時点155テスト、仕上げ後はcheck/build/157テスト合格。[実測・制限](docs/PHASE2-OFFLINE-FLAC-RESULTS.md)を参照。今回の仕上げでは実音声・実機の再検証をしていません。
 
 将来の目標は、CD識別→タグ・アート→安全なSMB公開→Navidrome再生→排出。後続フェーズは別途承認後に進めます。DRM回避や既存ライブラリの上書きは対象外です。
 

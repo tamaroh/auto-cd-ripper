@@ -11,6 +11,9 @@ import { config, fixture, flacTools, temp, tocText } from './helpers.js';
 test('user CLI help performs no hardware/external access', async () => {
   const r = await runProcess({ executable: process.execPath, args: [path.resolve('dist/cli.js'), '--help'], timeoutMs: 5000 });
   expect(r.code).toBe(0); expect(r.stdout).toContain('validate --config'); expect(r.stdout).toContain('No online verifier');
+  expect(r.stdout).toContain('rip: first Ctrl+C finishes the current track');
+  expect(r.stdout).toContain('offline-ar: first Ctrl+C cancels');
+  expect(r.stdout).toContain('External DB verification is deferred');
 });
 test.each([44100, 44094])('built CLI validates real synthetic %i-frame FLAC without optical access', async frames => {
   const root = await temp(), input = await fixture(frames, root), tools = await flacTools();
