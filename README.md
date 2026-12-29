@@ -4,6 +4,8 @@ Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト
 
 今回のPhase 3は、独立TOCからMusicBrainz Disc IDを計算し、架空のAPI応答から候補を厳格に判定する内部APIまでです。日本語・artist credits・複数discを保持し、曖昧・欠落・危険なWindows名は保留します。実サービスへの照会、実音声の読取り、カバー取得、タグ書込みはまだ行いません。[設計・一次資料・再現テスト・未検証点](docs/PHASE3-METADATA-SLICE.md)を参照。check/buildと242テストが合格しました。メタデータが一意でもAR/CTDB not-run、総合review-required、公開不可は変わりません。
 
+PR #4の初回レビュー後、固定MusicBrainz GET専用のNode HTTPS transportを追加しました。[送信条件・閉鎖確認・注入テスト](docs/PHASE3-HTTPS-TRANSPORT.md)を参照。CLI／jobへの接続と実照会は別sliceです。実通信なしの追加46件を含むcheck/build／288テストが合格しました。実TLSやMusicBrainz接続の実証ではありません。
+
 最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
 ## 準備と確認

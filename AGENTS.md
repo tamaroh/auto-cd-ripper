@@ -1,6 +1,6 @@
 # Codex implementation guide
 
-Phase 1 and Phase 2 are approved; PR #3 was squash-merged at `229d000c9e67d2edf700003c591b25358982ac9b` on 2026-12-29. The user explicitly approved Phase 3 via Dot (approximately 21:25 JST). Work in this first Phase 3 slice is **TOC/Disc ID and strict metadata candidate resolution with fake transports and invented data only**. No real media/audio reads, real metadata queries, artwork fetching or tag writes yet. Read README, SPEC and PLAN. Use TypeScript / Node.js / PowerShell / Vitest, not Python. Phase 4/publication/ejection/services/persistent settings/Full access/main writes/merge remain unauthorized.
+Phase 1 and Phase 2 are approved; PR #3 was squash-merged at `229d000c9e67d2edf700003c591b25358982ac9b` on 2026-12-29. The user explicitly approved Phase 3 via Dot (approximately 21:25 JST). The initial TOC/Disc ID and strict metadata candidate slice was reviewed at PR #4 6b72ff4. Dot authorized only a minimal Node HTTPS transport and synthetic/injected tests next. No real network activity, media/audio reads, metadata queries, artwork fetching or tag writes yet; no CLI/job integration in this slice. Read README, SPEC and PLAN. Use TypeScript / Node.js / PowerShell / Vitest, not Python. Phase 4/publication/ejection/services/persistent settings/Full access/main writes/merge remain unauthorized.
 
 Keep the Phase 2 local closeout and quality policy A: fresh AR/CTDB not-run, overall review-required/exit 2, no publication. Metadata resolution cannot change those states. See `docs/PHASE2-CLOSEOUT.md`; its final draft-review state is historical following the authorized PR #3 merge.
 
@@ -35,7 +35,7 @@ Build a native Windows unattended audio-CD ingestion orchestrator for Dell DW316
 
 ## Current task for Codex
 
-Implement only the small Phase 3 Disc ID/metadata-resolution slice. Consult official MusicBrainz/libdiscid specifications. Exact lookup must disable CD stubs and never fall back silently to TOC approximation; ambiguous or missing fields require review. Use fixed bounded HTTPS GET descriptions and injected fake ports; no live transport or fetch CLI. Preserve artist credits, Japanese and disc positions without guessing, and reject unsafe Windows path components before use. Keep Phase 2 integrity/retention regressions. No audio/cover/tag I/O in this slice; stop at a small draft PR for review.
+Implement only the minimal Node HTTPS transport following the reviewed Disc ID/metadata slice. Recheck canonical fixed MusicBrainz GETs immediately before sending; enforce TLS verification, private non-reused agent/no environment proxy/auth/cookie/body/redirect/fallback. Bound response/header sizes, absolute deadline and separate close confirmation. Test only injected native-request doubles with no network activity; unknown closure blocks the existing gate. No CLI/job integration or real queries. Preserve strict metadata resolution and Phase 2 integrity/retention regressions; no audio/cover/tag I/O. Update draft PR #4 and stop for review.
 
 See `docs/PLAN.md` for phase acceptance criteria and `docs/SPEC.md` for desired behavior.
 

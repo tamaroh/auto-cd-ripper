@@ -76,12 +76,13 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 ## Phase 3 — Identification and tagging
 
-**Current scope:** first small slice on `feat/phase3-metadata-resolution`, based on main `229d000`. Previous work is preserved. Pure Disc ID and strict metadata resolution are implemented with invented data and injected fake transport only; no live transport/lookup CLI, real metadata/audio/cover/tag I/O or rerip. See [design, primary sources, tests and prerequisites](PHASE3-METADATA-SLICE.md). Phase 2 quality and preservation gates remain unchanged. This is not full Phase 3 acceptance; stop at a draft PR for review.
+**Current scope:** small slices on `feat/phase3-metadata-resolution`, based on main `229d000`. Previous work is preserved. Pure Disc ID and strict metadata resolution were reviewed at PR #4 6b72ff4. Dot authorized the next bounded slice: a minimal Node HTTPS transport with synthetic/native-request injection tests only. It is implemented but not connected to CLI/jobs; no real request, metadata/audio/cover/tag I/O or rerip. See [initial design](PHASE3-METADATA-SLICE.md) and [transport guarantees and limits](PHASE3-HTTPS-TRANSPORT.md). Phase 2 quality and preservation gates remain unchanged. This is not full Phase 3 acceptance; stop at draft review.
 
 - [x] Implement all-audio independent TOC to Disc ID using the official libdiscid algorithm; check an invented vector independently with .NET SHA-1. No libdiscid binary or actual disc-ID lookup is claimed.
 - [x] Separate exact lookup (`cdstubs=no`, no TOC fallback) from non-executable approximation; handle multiple releases/media, missing/NULL data, track order/count, explicit titles/artist credits and disc positions without guessing.
-- [x] Describe only fixed HTTPS GETs, meaningful User-Agent, shared 1.1-second gate, Retry-After, bounded deadline/size and strict JSON responses; test fake I/O failures/cancellation/uncertain closure. No actual network adapter yet.
+- [x] Describe only fixed HTTPS GETs, meaningful User-Agent, shared 1.1-second gate, Retry-After, bounded deadline/size and strict JSON responses; test fake I/O failures/cancellation/uncertain closure. The initial slice had no concrete network adapter; the subsequent injected-only adapter is recorded below.
 - [x] Test Japanese, Various Artists, multi-disc, unsafe Windows components and collisions with invented metadata. 85 added tests; check/build and all 242 tests pass locally, not a CI or live-service claim.
+- [x] Add isolated Node HTTPS request adapter with send-boundary canonical checks, private non-reused/no-proxy agent, TLS verification, raw duplicate-header rejection, bounded body/deadline and separate request/response/socket close confirmation. 46 injected tests, no network; check/build and all 288 tests pass locally. No CLI/job integration or live connection proof.
 - [ ] Confirm an authorized real TOC's Disc ID and actual MusicBrainz schema through a separately reviewed minimal lookup path; bind private evidence to JobStore and prove live transport safety/cache/rate coordination first.
 - [ ] Integrate metadata fetching and recoverable outages with retained local audio/job state. Pure/fake resolution cannot prove real persistence or restart recovery.
 - [ ] Retrieve art when allowed; apply FLAC tags/cover art; test Japanese and compilation naming.
@@ -123,6 +124,8 @@ The first slice does not meet that full exit: no live metadata, path creation or
 **Exit:** unattended restartable operation with an operator runbook and rollback procedure.
 
 ## Decision log
+
+- 2026-12-29: Dot reviewed PR #4 6b72ff4 and authorized only the minimal HTTPS transport plus synthetic/injected tests. Added fixed send options, private no-proxy/non-reused Agent, raw-header/bounded-response and close confirmation. check/build/288 tests pass with no native request calls. CLI/job binding and real queries remain outside this slice; same draft PR, review pending.
 
 - 2026-12-29, approximately 21:25 JST: Dot relayed the user's explicit PR #3 merge/Phase 3 approval. Independently confirmed squash main `229d000c9e67d2edf700003c591b25358982ac9b`; begin a new Phase 3 branch while preserving Phase 2 work. First slice is pure Disc ID/strict candidate resolution with fake ports only, 85 new tests/242 total. No real metadata/audio/art/tag access or Phase 4 work; draft review pending. Historical earlier entries describe their then-current authorization.
 

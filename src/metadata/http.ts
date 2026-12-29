@@ -6,7 +6,7 @@ const headers=Object.freeze({'User-Agent':'auto-cd-ripper/0.1 ( https://github.c
   Accept:'application/json','Accept-Encoding':'identity'});
 export interface MbRequest {kind:'exact-discid'|'release-detail';method:'GET';url:string;redirect:'error';credentials:'omit';headers:Readonly<Record<string,string>>}
 export interface MbResponse {status:number;url:string;headers:Record<string,string>;body:AsyncIterable<Uint8Array>}
-/** No live implementation is supplied. Transport must honor redirect/credentials and close on abort. */
+/** Transport must honor redirect/credentials and close on abort. No CLI connects it yet. */
 export type MbTransport=(request:MbRequest,signal:AbortSignal)=>Promise<MbResponse>;
 export function exactRequest(id:string):MbRequest {
   if(!/^[A-Za-z0-9._]{27}-$/.test(id))throw new Error('Invalid Disc ID');
@@ -23,7 +23,7 @@ export function approximatePlan(input: Toc) {
   return Object.freeze({kind:'approximate-toc' as const,automaticSelection:false,
     url:`https://musicbrainz.org/ws/2/discid/-?cdstubs=no&toc=${encoded}&fmt=json`});
 }
-function canonical(request:MbRequest):MbRequest {
+export function canonical(request:MbRequest):MbRequest {
   const id=new URL(request.url).pathname.split('/').at(-1)!;
   const expected=request.kind==='exact-discid'?exactRequest(id):request.kind==='release-detail'?releaseRequest(id):null;
   if(!expected||request.url!==expected.url||request.method!=='GET'||request.redirect!=='error'||request.credentials!=='omit'||

@@ -1,5 +1,7 @@
 # Phase 3：Disc IDとメタデータ候補判定の最初のslice
 
+履歴：以下はPR #4初回6b72ff4／242テスト時点の記録。レビュー後に許可された最小HTTPS transportと注入テストは[別記](PHASE3-HTTPS-TRANSPORT.md)。transportの実装は追加したが、CLI/job接続・実queryは行わず、実音声やタグの境界は維持する。
+
 2026-12-29、21:25 JST頃の本人の承認をDotが伝達。PR #3のsquash main `229d000c9e67d2edf700003c591b25358982ac9b`を確認し、そこからfeat/phase3-metadata-resolutionを作成した。旧work/phase2-cliを保全し、Git blob一致を検査したmainの59ファイルをwork/phase3-metadataへ用意。依存は既存cacheからoffline／ignore-scriptsで導入し、package/lockfileは変えていない。
 
 このsliceは**独立TOC→Disc ID→候補の厳格判定を、架空データ／fake portで検証するところまで**。実盤照会、実メタデータ取得、実音声I/O、カバー取得、タグ書込み、再ripは行わない。新たな実HTTP clientやfetch CLIもない。Phase 2の品質方針A、fresh AR/CTDB not-run、総合review-required、公開不可を維持する。
