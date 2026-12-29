@@ -11,15 +11,21 @@ This plan starts from documented assumptions, not a working implementation. **Do
 
 **Exit:** reproducible detection and eject commands on Olivia, with errors clearly distinguishable.
 
-## Phase 1 — CLI ripping engine spike (next)
+## Phase 1 — CLI ripping engine spike (research complete; device validation pending)
 
-- [ ] Research maintained Windows-native CLI ripping options (including CUETools/CUERipper command-line feasibility; do not assume it exists); evaluate licensing/install source.
-- [ ] Check correct CD-DA track enumeration, unattended CLI support, safe subprocess lifecycle, meaningful exit codes and logs, FLAC output, error correction and optional AccurateRip reports.
-- [ ] Run on DW316 with one **user-authorized** standard audio CD.
-- [ ] Verify number of tracks, playback, FLAC decodability, logs, duration and any available independent verification result.
-- [ ] Document exact commands, versions and caveats; select engine or explain blocker.
+**Status (2026-12-29):** Candidate comparison and manual validation plan are documented. No ripping engine has been selected or tested on DW316; Phase 1 remains open. `freaccmd` 1.1.7 is the first validation candidate, not an approved engine.
 
-**Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags.
+See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md) and [device test record template](PHASE1-DEVICE-RESULT-TEMPLATE.md).
+
+- [x] Research Windows-native CLI candidates, documented maintenance/release information, official install sources and licensing evidence, including CUETools/CUERipper command-line feasibility and unresolved distribution/license checks.
+- [x] Compare documented/source-level support for CD-DA enumeration, unattended CLI use, subprocess lifecycle, exit codes/logs, FLAC, error correction and optional AccurateRip; record gaps separately from device evidence.
+- [x] Prepare manual validation steps, source-confirmed command examples, failure/timeout/cancel cases, output verification and adoption gates. Commands remain unexecuted.
+- [ ] Validate the downloaded package, exact binary version, dependencies, license terms and reproducible read settings.
+- [ ] Run on DW316 with one **user-authorized** standard audio CD; verify real track enumeration, zero GUI interaction during execution, errors/logs and subprocess cleanup.
+- [ ] Verify number of tracks, playback, FLAC decodability, sample counts/duration and any available independent verification result.
+- [ ] Document executed commands, settings, versions, duration and raw logs; select an engine or explain the blocker.
+
+**Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags. Research and a preferred validation candidate alone do not satisfy this exit. Application scaffolding requires the user's approval of the validated result per AGENTS.md.
 
 ## Phase 2 — TypeScript CLI MVP
 
@@ -77,3 +83,5 @@ This plan starts from documented assumptions, not a working implementation. **Do
 - 2026-12-29: TypeScript + Node.js + PowerShell + Vitest chosen for familiarity, maintainability, testability. Python not required.
 - 2026-12-29: Existing music not overwritten; FLAC preferred; external ripper choice pending evidence.
 - 2026-12-29: Keep code empty initially; Codex begins with a ripping-engine technical spike.
+
+- 2026-12-29: Phase 1 candidate research and validation plan documented; freaccmd is the first device-test candidate. DW316 extraction, quality verification and final engine selection remain pending. No application implementation or unattended setup started.
