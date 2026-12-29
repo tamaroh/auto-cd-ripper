@@ -91,6 +91,6 @@ npm test
 
 プロセス停止は直接起動したhandleだけを対象とする。任意の孫プロセスを起動するラッパー、親プロセス強制終了や端末閉鎖、停電時の保全を保証しない。Windowsグループ隔離のため親異常終了時に子が残る可能性も未検証。stale lockがあれば自動で再開・削除せず、プロセスとjobを確認する。これらを常駐化・再起動耐性の実装済み証拠にはしない。
 
-今回の実機結合をPRへ記録して停止し、レビューを待つ。オンライン照合アダプターは次のsliceとして分け、まだ進めない。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
+実機結合のレビュー後、次sliceの外部照合に着手したが、公式ARCUEのCTDB repairデータ取得分岐とoffset時の仮想paddingが今回の実行制限を満たさず、DB照会前に停止した。[根拠と次の設計判断](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)を参照。アダプターは未実装でnot-runのまま。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
 
 参考：[Node releases](https://nodejs.org/en/about/previous-releases)、[child_process](https://nodejs.org/api/child_process.html)、[Vitest guide](https://vitest.dev/guide/)、[TypeScript strict](https://www.typescriptlang.org/tsconfig/strict.html)。
