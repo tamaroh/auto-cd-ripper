@@ -1,6 +1,6 @@
 # Phase 1：異常系・中断・外部精度照合の追加検証
 
-最新の採否判断材料は[本人向け意思決定メモ](PHASE1-DECISION-BRIEF.md)。品質基準の本人選択まで追加読取・候補探索・同じPCMのDB再照会を進めず、採用保留を維持する。
+最新の採否判断材料は[本人向け意思決定メモ](PHASE1-DECISION-BRIEF.md)。本人はAを選択済み。[停止・保全の追加検証](PHASE1-STOP-RESULTS.md)と[本人操作チェックリスト](PHASE1-OPERATOR-CHECKLIST.md)へ進み、正式採用は保留を維持する。
 
 実施日：2026-12-29。対象はユーザーが許可した現在のWindows PC、DW316、同じ試験用CD。Phase 2、常駐化、SMB公開、既存ライブラリ変更、Full accessは使用していない。
 
