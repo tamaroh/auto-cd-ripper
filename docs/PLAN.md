@@ -46,9 +46,9 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 **Exit:** proved extraction to local temporary FLAC files with zero GUI operations during execution, **or** a documented decision to change engine/approach. Do not proceed by inventing CLI flags. Policy A does not legitimize the short corrected output or waive retention. The closeout recommendation asks the user to review the explicit residual risks before approving the next phase. Application scaffolding requires the user's approval of the validated result per AGENTS.md.
 
-## Phase 2 — Local CLI acceptance met (final draft review pending)
+## Phase 2 — Approved closed and merged; external comparison deferred
 
-**User decision (2026-12-29, approximately 20:52 JST, relayed by Dot):** accept option A for Phase 2 closure: local validation and offline checksum calculation, with fresh external DB comparison deferred. The local acceptance criteria in SPEC §7 are met; PR #3 stays draft for final review. This is not merge/Phase 3/publication approval. `check`, build and 157 tests pass on Node 24.14.1 / Windows. Retain the prior [one-rip measurement and its native-exit limit](PHASE2-INTEGRATION-RESULTS.md), [one offline calculation and historical 11/11 correspondence](PHASE2-OFFLINE-FLAC-RESULTS.md), and [final acceptance record](PHASE2-CLOSEOUT.md). The offline CLI native exit 2 was directly captured. Phase 2 finishing uses synthetic fixtures only: no real-audio decode, optical action, DB query or data submission. AR/CTDB remain not-run, overall review-required and automatic publication prohibited.
+**User decisions (2026-12-29, relayed by Dot):** at approximately 20:52 JST, accept option A for Phase 2 closure: local validation and offline checksum calculation, with fresh external DB comparison deferred. At approximately 21:25 JST, separately approve PR #3 merge and Phase 3 start. PR #3 was squash-merged at main `229d000c9e67d2edf700003c591b25358982ac9b`, independently confirmed. The local acceptance criteria in SPEC §7 are met. `check`, build and 157 Phase 2 tests passed on Node 24.14.1 / Windows. Retain the prior [one-rip measurement and its native-exit limit](PHASE2-INTEGRATION-RESULTS.md), [one offline calculation and historical 11/11 correspondence](PHASE2-OFFLINE-FLAC-RESULTS.md), and [final acceptance record](PHASE2-CLOSEOUT.md). The offline CLI native exit 2 was directly captured. Phase 2 finishing used synthetic fixtures only: no real-audio decode, optical action, DB query or data submission. AR/CTDB remain not-run, overall review-required and automatic publication prohibited. No Phase 4 or further merge approval follows.
 
 - [x] Initialize Node 24 LTS + TypeScript strict + Vitest, pinned dev dependencies/lockfile, documented build/check/test commands.
 - [x] Implement pinned device/TOC, direct process, independent FLAC and new local staging adapters; no shell argument interpolation. Updated real probe and full normal-path rip integration measured on the same authorized CD.
@@ -76,13 +76,21 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 ## Phase 3 — Identification and tagging
 
-- [ ] Prove audio CD TOC / MusicBrainz Disc ID support; confirm ID with MusicBrainz lookup.
-- [ ] Fetch metadata with descriptive User-Agent, backoff and rate limiting; support ambiguous and missing matches.
+**Current scope:** first small slice on `feat/phase3-metadata-resolution`, based on main `229d000`. Previous work is preserved. Pure Disc ID and strict metadata resolution are implemented with invented data and injected fake transport only; no live transport/lookup CLI, real metadata/audio/cover/tag I/O or rerip. See [design, primary sources, tests and prerequisites](PHASE3-METADATA-SLICE.md). Phase 2 quality and preservation gates remain unchanged. This is not full Phase 3 acceptance; stop at a draft PR for review.
+
+- [x] Implement all-audio independent TOC to Disc ID using the official libdiscid algorithm; check an invented vector independently with .NET SHA-1. No libdiscid binary or actual disc-ID lookup is claimed.
+- [x] Separate exact lookup (`cdstubs=no`, no TOC fallback) from non-executable approximation; handle multiple releases/media, missing/NULL data, track order/count, explicit titles/artist credits and disc positions without guessing.
+- [x] Describe only fixed HTTPS GETs, meaningful User-Agent, shared 1.1-second gate, Retry-After, bounded deadline/size and strict JSON responses; test fake I/O failures/cancellation/uncertain closure. No actual network adapter yet.
+- [x] Test Japanese, Various Artists, multi-disc, unsafe Windows components and collisions with invented metadata. 85 added tests; check/build and all 242 tests pass locally, not a CI or live-service claim.
+- [ ] Confirm an authorized real TOC's Disc ID and actual MusicBrainz schema through a separately reviewed minimal lookup path; bind private evidence to JobStore and prove live transport safety/cache/rate coordination first.
+- [ ] Integrate metadata fetching and recoverable outages with retained local audio/job state. Pure/fake resolution cannot prove real persistence or restart recovery.
 - [ ] Retrieve art when allowed; apply FLAC tags/cover art; test Japanese and compilation naming.
 - [ ] Preserve successful audio when online services fail, with review-required state.
-- [ ] Test no accidental metadata guessing or path escaping.
+- [ ] Validate complete output-path containment/collisions/long paths before using metadata as paths. Component checks do not authorize file writes.
 
 **Exit:** known CD gets correct tags and folder structure; unknown CD remains intact and reviewable.
+
+The first slice does not meet that full exit: no live metadata, path creation or tag writes. Metadata `resolved` never changes fresh AR/CTDB not-run, overall review-required or publication prohibition. Phase 4, eject/watch/services, persistent settings, Full access, main writes and further merges are not authorized.
 
 ## Phase 4 — Publication to Olivia-server
 
@@ -115,6 +123,8 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 **Exit:** unattended restartable operation with an operator runbook and rollback procedure.
 
 ## Decision log
+
+- 2026-12-29, approximately 21:25 JST: Dot relayed the user's explicit PR #3 merge/Phase 3 approval. Independently confirmed squash main `229d000c9e67d2edf700003c591b25358982ac9b`; begin a new Phase 3 branch while preserving Phase 2 work. First slice is pure Disc ID/strict candidate resolution with fake ports only, 85 new tests/242 total. No real metadata/audio/art/tag access or Phase 4 work; draft review pending. Historical earlier entries describe their then-current authorization.
 
 - 2026-12-29: Windows-native rather than Linux passthrough; physical drive control already validated in PowerShell.
 - 2026-12-29: TypeScript + Node.js + PowerShell + Vitest chosen for familiarity, maintainability, testability. Python not required.

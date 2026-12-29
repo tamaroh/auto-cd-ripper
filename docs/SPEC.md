@@ -1,6 +1,6 @@
 # Product and technical specification
 
-Status: **Phase 2 local CLI acceptance met; final draft review pending** (2026-12-29). The user selected local closeout with external DB verification deferred. Fresh AR/CTDB remains not-run/review-required; later phases and publication are unapproved.
+Status: **Phase 2 approved closed/merged; first Phase 3 Disc ID/metadata slice in draft review** (2026-12-29). The user selected local closeout with external DB verification deferred, then separately approved PR #3 merge and Phase 3 start at approximately 21:25 JST via Dot. Squash main is `229d000c9e67d2edf700003c591b25358982ac9b`. This slice uses invented metadata and fake ports only. Fresh AR/CTDB remains not-run/review-required; publication and Phase 4 remain unapproved.
 
 ## 1. Problem and user experience
 
@@ -105,9 +105,17 @@ On 2026-12-29 at approximately 20:52 JST, the user explicitly selected Phase 2 o
 
 Required for this local MVP: one authorized physically tested disc yields every staged FLAC with independent full decode/format/PCM MD5/TOC-length and diagnostic checks; existing inputs remain unchanged; failures/stops preserve artifacts; a completed job can supply PCM directly to offline AR v2 numbers only after the independent gates and before/after source checks pass; strict checks/build/synthetic regressions pass; logs/exit states are explicit. These local criteria are met by the retained measurements and tests. No fresh DB match is required to close this phase.
 
-Exit 2/review-required is an expected locally complete result when fresh comparison is not-run. It is never a failed local check reclassified as success, nor overall validated/published. Historical 11/11 v2 agreement is reproducibility evidence only. Current CLI has no publication functionality. Completion of this phase does not authorize a merge or Phase 3.
+Exit 2/review-required is an expected locally complete result when fresh comparison is not-run. It is never a failed local check reclassified as success, nor overall validated/published. Historical 11/11 v2 agreement is reproducibility evidence only. Current CLI has no publication functionality. Completion of Phase 2 alone did not authorize a merge or Phase 3; those were separately approved at approximately 21:25 JST as recorded above.
 
 Deferred online backlog: AR prior agreement/HTTPS/live-transport safety, CTDB checksum-only lookup without repair/parity/Submit, and a proven safe path in an approved existing application. AR-only aggregate matched policy and automatic-publication thresholds remain undecided. Next product phases require separate approval; their acceptance is outside this local closeout.
+
+### 7.1 First Phase 3 slice acceptance and limits
+
+Use the independent all-audio TOC for the official MusicBrainz Disc ID calculation. Exact lookup disables CD stubs and never silently falls back to approximate TOC results. Metadata can resolve only one fully validated release/medium with matching offsets/count/order and explicit titles, artist credits and disc positions. Unknown, missing, NULL, unsafe or ambiguous values require review, without invented fallback values. Preserve Japanese display credits/joinphrases and Various Artists/multi-disc information.
+
+This first slice is accepted for software review only: pure calculation, fixed bounded HTTPS GET descriptions, fake-only transport tests and conservative Windows component checks. It includes no actual query, live HTTP implementation, audio read, cover fetch, path creation or tag write. check/build and 242 tests pass, including the existing 157 Phase 2 regressions. See [primary-source rationale and next-test prerequisites](PHASE3-METADATA-SLICE.md).
+
+Full Phase 3 still requires a reviewed/authorized minimal real lookup, private job evidence and outage handling, safe complete path planning, and separately tested tag/artwork writes without changing PCM. Metadata resolution is independent of rip verification: it cannot override quality policy A, a failed local gate, fresh AR/CTDB not-run, review-required or the publication prohibition. This slice ends at a draft PR; no merge or later phase is authorized.
 
 ## 8. Open questions / decisions for later
 

@@ -1,8 +1,8 @@
 # Codex implementation guide
 
-Phase 1 was explicitly approved and PR #2 merged on 2026-12-29. Work is authorized on **Phase 2 manual CLI only**; freaccmd 1.1.7 x64 is conditionally selected under SPEC §6.1 policy A. Do not implement later phases without separate approval. Read `README.md`, `docs/SPEC.md`, and `docs/PLAN.md` before writing code. The user has chosen **TypeScript / Node.js / PowerShell / Vitest**, not Python.
+Phase 1 and Phase 2 are approved; PR #3 was squash-merged at `229d000c9e67d2edf700003c591b25358982ac9b` on 2026-12-29. The user explicitly approved Phase 3 via Dot (approximately 21:25 JST). Work in this first Phase 3 slice is **TOC/Disc ID and strict metadata candidate resolution with fake transports and invented data only**. No real media/audio reads, real metadata queries, artwork fetching or tag writes yet. Read README, SPEC and PLAN. Use TypeScript / Node.js / PowerShell / Vitest, not Python. Phase 4/publication/ejection/services/persistent settings/Full access/main writes/merge remain unauthorized.
 
-The user approved the Phase 2 local closeout scope on 2026-12-29 via Dot: defer fresh external DB verification and accept local checks/offline checksum calculation with review-required/exit 2 and no publication. See `docs/PHASE2-CLOSEOUT.md`. PR #3 stays draft for final review. This authorizes finishing Phase 2 only, not live DB access, Phase 3 or merge.
+Keep the Phase 2 local closeout and quality policy A: fresh AR/CTDB not-run, overall review-required/exit 2, no publication. Metadata resolution cannot change those states. See `docs/PHASE2-CLOSEOUT.md`; its final draft-review state is historical following the authorized PR #3 merge.
 
 ## Goal and constraints
 
@@ -35,7 +35,7 @@ Build a native Windows unattended audio-CD ingestion orchestrator for Dell DW316
 
 ## Current task for Codex
 
-Implement only Phase 2: readable TypeScript strict/Node LTS modules and Vitest tests for a manual local CLI. Keep device identity/TOC, process deadlines/stop, independent FLAC decoding and staging behind adapters. Do not equate exit 0, a valid FLAC or external match with complete audio. All samples/counts/diagnostics/stop state must pass independently. Keep real-media actions scoped to explicitly authorized media; no metadata, auto-eject, watcher, persistence service or SMB publication in this phase.
+Implement only the small Phase 3 Disc ID/metadata-resolution slice. Consult official MusicBrainz/libdiscid specifications. Exact lookup must disable CD stubs and never fall back silently to TOC approximation; ambiguous or missing fields require review. Use fixed bounded HTTPS GET descriptions and injected fake ports; no live transport or fetch CLI. Preserve artist credits, Japanese and disc positions without guessing, and reject unsafe Windows path components before use. Keep Phase 2 integrity/retention regressions. No audio/cover/tag I/O in this slice; stop at a small draft PR for review.
 
 See `docs/PLAN.md` for phase acceptance criteria and `docs/SPEC.md` for desired behavior.
 
