@@ -11,6 +11,7 @@ import { parseToc, sameToc } from './toc.js';
 import { verifyFlac } from './verification.js';
 import { parseDevices, readWindowsState } from './windows.js';
 import { runOfflineAr } from './offline-ar.js';
+import { metadataMain } from './metadata/command.js';
 const help = `auto-cd-ripper (Phase 2 manual CLI)
   devices                         read-only Windows device identities
   probe --config FILE             pin device and compare the approved TOC; no extraction
@@ -19,6 +20,8 @@ const help = `auto-cd-ripper (Phase 2 manual CLI)
                                   read-only FLAC/TOC checks; logs in a NEW staging job
   offline-ar --config FILE --input-job DIR --offset SAMPLES
                                   existing job FLAC to offline numbers only; no DB query
+  metadata --request FILE --request-sha256 HASH --private-root DIR
+                                  sealed pending review; no input reads or network in normal CLI
 
 Ctrl+C:
   rip: first Ctrl+C finishes the current track; second forces only the owned process.
@@ -47,6 +50,7 @@ const interrupt = (unit: 'track' | 'file'): void => {
 async function main(args: string[]): Promise<number> {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === 'help') { process.stdout.write(help); return 0; }
+  if (command === 'metadata') return metadataMain(rest);
   if (command === 'devices') {
     if (rest.length) throw new Error('devices takes no arguments');
     const executable = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');

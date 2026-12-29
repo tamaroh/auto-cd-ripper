@@ -78,11 +78,14 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 **Current scope:** small slices on `feat/phase3-metadata-resolution`, based on main `229d000`. Previous work is preserved. Pure Disc ID and strict metadata resolution were reviewed at PR #4 6b72ff4. Dot authorized the next bounded slice: a minimal Node HTTPS transport with synthetic/native-request injection tests only. It is implemented but not connected to CLI/jobs; no real request, metadata/audio/cover/tag I/O or rerip. See [initial design](PHASE3-METADATA-SLICE.md) and [transport guarantees and limits](PHASE3-HTTPS-TRANSPORT.md). Phase 2 quality and preservation gates remain unchanged. This is not full Phase 3 acceptance; stop at draft review.
 
+**2026-12-30 update:** Dot reviewed 726860d and relayed the user's continuation request. Add only the explicit source/validation/request-hash to new private metadata-job binding, with injected fake requests and synthetic/invented fixtures. Normal CLI metadata remains sealed before reads/network, and native HTTPS is not wired to it. See [job contract and bounded guarantees](PHASE3-METADATA-JOB.md). No real audio/optical/query/tag actions. Same draft PR; review required before opening real I/O.
+
 - [x] Implement all-audio independent TOC to Disc ID using the official libdiscid algorithm; check an invented vector independently with .NET SHA-1. No libdiscid binary or actual disc-ID lookup is claimed.
 - [x] Separate exact lookup (`cdstubs=no`, no TOC fallback) from non-executable approximation; handle multiple releases/media, missing/NULL data, track order/count, explicit titles/artist credits and disc positions without guessing.
 - [x] Describe only fixed HTTPS GETs, meaningful User-Agent, shared 1.1-second gate, Retry-After, bounded deadline/size and strict JSON responses; test fake I/O failures/cancellation/uncertain closure. The initial slice had no concrete network adapter; the subsequent injected-only adapter is recorded below.
 - [x] Test Japanese, Various Artists, multi-disc, unsafe Windows components and collisions with invented metadata. 85 added tests; check/build and all 242 tests pass locally, not a CI or live-service claim.
 - [x] Add isolated Node HTTPS request adapter with send-boundary canonical checks, private non-reused/no-proxy agent, TLS verification, raw duplicate-header rejection, bounded body/deadline and separate request/response/socket close confirmation. 46 injected tests, no network; check/build and all 288 tests pass locally. No CLI/job integration or live connection proof.
+- [x] Bind pinned Phase 2 source and offline independent-validation manifests/current hashes to a separate new private metadata job; keep original files read-only. Add sealed normal CLI plus fake-injected entrypoint tests, duplicate claims, shared-root cross-process MusicBrainz lease/persistent spacing, response evidence and failure/unknown-closure retention. 30 added tests, 318 total pass with check/build. No real transport invocation; Windows ACL/arbitrary reparse/clock-discontinuity/real privacy guarantees remain unproved.
 - [ ] Confirm an authorized real TOC's Disc ID and actual MusicBrainz schema through a separately reviewed minimal lookup path; bind private evidence to JobStore and prove live transport safety/cache/rate coordination first.
 - [ ] Integrate metadata fetching and recoverable outages with retained local audio/job state. Pure/fake resolution cannot prove real persistence or restart recovery.
 - [ ] Retrieve art when allowed; apply FLAC tags/cover art; test Japanese and compilation naming.
@@ -124,6 +127,8 @@ The first slice does not meet that full exit: no live metadata, path creation or
 **Exit:** unattended restartable operation with an operator runbook and rollback procedure.
 
 ## Decision log
+
+- 2026-12-30: Dot reviewed 726860d and relayed the user's request to continue. Bound metadata entrypoint/private evidence using fake-only transport; normal CLI disabled before input access. Local check/build/318 tests pass including synthetic Phase 2→metadata integration and a separate Node lease contender. No real input/query/tag/drive work. Same draft PR, stop for review of entrypoint/minimal outgoing data/preservation before any live slice.
 
 - 2026-12-29: Dot reviewed PR #4 6b72ff4 and authorized only the minimal HTTPS transport plus synthetic/injected tests. Added fixed send options, private no-proxy/non-reused Agent, raw-header/bounded-response and close confirmation. check/build/288 tests pass with no native request calls. CLI/job binding and real queries remain outside this slice; same draft PR, review pending.
 

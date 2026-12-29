@@ -6,6 +6,8 @@ Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト
 
 PR #4の初回レビュー後、固定MusicBrainz GET専用のNode HTTPS transportを追加しました。[送信条件・閉鎖確認・注入テスト](docs/PHASE3-HTTPS-TRANSPORT.md)を参照。CLI／jobへの接続と実照会は別sliceです。実通信なしの追加46件を含むcheck/build／288テストが合格しました。実TLSやMusicBrainz接続の実証ではありません。
 
+2026-12-30の次sliceでは、元jobと独立検証jobを明示hashで結び、新規private metadata jobに候補・応答を保存する入口を追加しました。[入力契約・保全・共有lease・制約](docs/PHASE3-METADATA-JOB.md)を参照。通常の`metadata`コマンドは**レビュー待ちで無効**で、入力やネットワークへ触れる前にexit 1を返します。注入fakeを使う同じ入口の30テストを追加し、check/build／318テスト合格。既存実音声・実通信は使用していません。
+
 最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
 ## 準備と確認

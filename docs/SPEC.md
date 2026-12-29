@@ -117,6 +117,14 @@ The first slice provides pure calculation, fixed bounded HTTPS GET descriptions,
 
 Full Phase 3 still requires a reviewed/authorized minimal real lookup, private job evidence and outage handling, safe complete path planning, and separately tested tag/artwork writes without changing PCM. Metadata resolution is independent of rip verification: it cannot override quality policy A, a failed local gate, fresh AR/CTDB not-run, review-required or the publication prohibition. This slice ends at a draft PR; no merge or later phase is authorized.
 
+### 7.2 Metadata job binding slice (2026-12-30)
+
+Following review of 726860d, the new metadata entrypoint accepts an explicit request-file SHA-256 binding source/independent-validation manifest hashes and TOC. It rechecks current file identity/hash/length against the prior complete independent validation and checks for changes before requests and after response/evidence work. It inherits that local validation; it does not decode audio afresh or authenticate an adversarially forged manifest. Originals are read-only and evidence goes to a separate new job.
+
+All service ports remain fake in this slice. Normal CLI metadata returns disabled/exit 1 before input reads/network; no flag/env enables native HTTPS. Shared-root cooperative processes use one persistent MusicBrainz lease, request cooldowns and duplicate claims. Unknown closure/crash never automatically expires a lease. Provisional candidate/result cannot stand alone: completed receipt is needed and failure/recovery markers override it. A resolved candidate still means overall review-required/exit 2, never a rip-quality pass or publication permission.
+
+check/build and 318 tests pass locally (30 additional), including new synthetic non-music Phase 2 validation and injected metadata evidence. [Contract and limitations](PHASE3-METADATA-JOB.md) distinguish shared-root/normal-clock assumptions and path/link checks from unproved Windows ACL, arbitrary reparse/race, clock-discontinuity and real-I/O guarantees. These must be reviewed before any actual query/tag test. No Phase 4 or merge approval follows.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.
