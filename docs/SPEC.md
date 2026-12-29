@@ -1,0 +1,106 @@
+# Product and technical specification
+
+Status: **proposed design; implementation pending** (2026-12-29).
+
+## 1. Problem and user experience
+
+A user wants to archive owned audio CDs with minimal attention. Insert a disc into a Dell DW316 connected to **Olivia** (Windows). A background process identifies the disc, extracts all tracks to lossless FLAC, applies correct tags and album art where available, stores the album in `/srv/music` on **Olivia-server** (Ubuntu VM) via an authenticated SMB share, and ultimately makes it available in Navidrome / Ampsonic. On success, the drive ejects. Normally no GUI interaction is needed; on ambiguity or failure, the process retains work and informs the user.
+
+### In scope
+- Audio CD-DA (not DVD/Blu-ray ripping).
+- Windows-native process orchestration using TypeScript/Node.js and selective PowerShell.
+- MusicBrainz metadata, Cover Art Archive when available, configurable filename conventions.
+- Safety checks for integrity, duplicate detection, restart/retry, failed/ambiguous jobs, structured logs.
+- Manual CLI operation first; automated insertion detection and unattended startup later.
+
+### Out of scope (initially)
+- Video disc ripping, DRM/copy-protection circumvention, a custom audio extraction codec, GUI management UI, transcoding to lossy formats, changing existing Navidrome/Docker setup, remote public network exposure.
+
+## 2. Environment and established facts
+
+- Windows PC: Olivia. Optical drive: Dell DW316, USB.
+- Hyper-V Ubuntu VM: Olivia-server. Music library on Linux: `/srv/music`.
+- Existing service: Navidrome; player: Ampsonic.
+- Verified by user: PowerShell detects drive/media via `Get-CimInstance Win32_CDROMDrive`; `Shell.Application` `Eject` action works with correct drive letter.
+- Exact SMB UNC share, credentials, drive letter stability, filesystem semantics, Navidrome scan interval, Windows login/session requirements, task execution account: **to verify**. Do not hardcode an address, account name, or password.
+- Platform decision: **Windows native**, not WSL or Hyper-V USB passthrough.
+
+## 3. Primary workflow
+
+1. Detect disc insertion and debounce transient drive state; ensure only one job per drive at a time.
+2. Read disc table of contents / MusicBrainz Disc ID by a **verified** tool or library. Note: a generic OS drive record alone does not uniquely identify an album.
+3. Query MusicBrainz with an identifiable User-Agent and rate-limit/caching. Handle zero, one, or multiple releases without guessing. Fetch cover art when available.
+4. Rip **every audio track** via validated Windows CLI ripper, retaining raw logs, checksums and any available accuracy reports.
+5. Verify number of tracks, readable and decodable FLAC, expected lengths/sizes, engine failures, and any AccurateRip comparison when supported. Distinguish 'verified' vs 'ripped without external verification'.
+6. Apply Vorbis comments / FLAC tags (album, album artist, track artist, title, track/disc numbers, date, release identifiers as available). Add cover art without corrupting audio. Mark missing tags as incomplete rather than fabricated.
+7. Normalize output paths safely (Windows reserved characters, collisions, Unicode, long paths). Proposed pattern: `Album Artist/Album (Year)/NN - Title.flac`; final naming is configurable.
+8. Check destination for existing albums/tracks and persisted prior jobs; **never overwrite** without explicit user action. Hashes and disc identifiers help avoid duplicates, but different editions/masterings may share metadata.
+9. Write locally to a staging area. Transfer to a temporary destination directory **outside the scanned library when feasible**, validate counts / hashes, and publish with a final rename within destination filesystem. Do not claim cross-filesystem rename or remote copy is atomic.
+10. Wait for or trigger Navidrome rescan **only if supported and safely configured**; otherwise rely on verified configured scan interval. Do not promise immediate availability before scan completes.
+11. Eject drive; record success, log location and a short notification. Never interpret successful ejection as proof of successful rip.
+
+## 4. Failure policy and decisions
+
+| Situation | Policy |
+|---|---|
+| No metadata or multiple MusicBrainz releases | Keep ripped audio in a quarantine/review queue. Do not assign arbitrary tags; notify. |
+| Missing cover art | Continue with valid metadata; log warning. |
+| Bad/scratched disc or mismatched track count | Mark rip failed/incomplete, preserve logs and partial files for diagnosis; never publish automatically. |
+| AccurateRip unavailable / not found | Record `unverified`, not `verified`; decide publication policy explicitly. |
+| Destination already exists | Skip auto-publish and request review; never overwrite. |
+| SMB disconnected / permission denied / disk full | Keep the original local job and retry with exponential backoff; no permanent data loss or infinite tight loop. |
+| Windows restart / crash | Resume from persistent job state, avoid concurrent duplicate jobs, revalidate stages. |
+| Drive empty / accidental insert during active job | Ignore unsupported events; avoid two concurrent rips. |
+| Eject fails | Log/notify separately; successful library publish need not be rolled back. |
+| Disc ID / metadata API outage | Cache and retry; do not treat inability to tag as inability to preserve audio. |
+
+**Eject policy (to finalize with user):** Eject on successful publication. On failure, consider eject with a distinctly visible or logged notification only after captured data is durable; if the user might reinsert to retry, retaining the disc may be safer. Make this configurable, never silently claim full success.
+
+## 5. Design boundaries / architecture
+
+```text
+Dell DW316 (USB) -> Windows adapter (PowerShell / device polling)
+                  -> orchestration state machine + persistent journal
+                      -> ripping adapter (Windows CLI; TBD)
+                      -> metadata adapter (MusicBrainz / Cover Art Archive)
+                      -> tagging adapter (FLAC tagging tool; TBD)
+                      -> staging / verification / duplicate checks
+                      -> SMB publishing adapter -> /srv/music -> Navidrome scan
+                  -> eject adapter / structured logs / optional notifications
+```
+
+Suggested modules (implementation may refine):
+`src/drive/`, `src/ripping/`, `src/metadata/`, `src/tagging/`, `src/storage/`, `src/orchestration/`, `src/notifications/`, `src/main.ts`; `scripts/` for PowerShell; `tests/` for Vitest. These folders need not be created until the first code implementation.
+
+State examples: `IDLE` → `DETECTED` → `IDENTIFYING` → `RIPPING` → `VERIFYING` → `TAGGING` → `STAGING` → `PUBLISHING` → `COMPLETED` → `EJECTING` → `IDLE`. Alternative terminal/recoverable states `REVIEW_REQUIRED`, `RETRY_PENDING`, `FAILED`. The metadata lookup may occur before or after ripping if needed; do not block audio preservation on tagging network availability.
+
+### Tech stack (chosen vs provisional)
+- **Chosen:** TypeScript, Node.js LTS, strict TS config, Vitest, Windows PowerShell via external process, Windows Task Scheduler when ready.
+- **Provisional:** ripper (must spike first), FLAC metadata tool (e.g. `metaflac` CLI or a well-maintained alternative), CD TOC/Disc ID tool, persistence store (SQLite or append-only journal), Pino logging, notifications (Slack optional).
+- Prefer Node `fs`, `child_process`, `fetch` where suitable. Use external processes through secure argument handling, no shell interpolation.
+
+## 6. Nonfunctional requirements
+
+- **Safety:** original disc untouched; never modify existing library albums automatically.
+- **Correctness:** successful job means all intended tracks processed, valid FLAC files, transfer verified and published; accurate rip verification reported separately.
+- **Reliability:** idempotent jobs, resumable after interruption, bounded retries, durable local staging.
+- **Observability:** job ID, time, drive, disc fingerprint, phase, result, errors, engine output path, sanitized logs; no password or token logging.
+- **Unattended:** later install as a background task using an account with explicit permission to access USB device, local staging, network share; test with locked session / reboot.
+- **Security:** least privilege; secrets via secured OS facilities/config not Git; no untrusted metadata passed into executable command strings; path traversal defense.
+- **Maintainability:** adapters behind interfaces, testable without drive/network; docs capture real device test results.
+
+## 7. Acceptance criteria
+
+MVP (manual CLI): one physically tested disc yields one FLAC per track, no truncated audio, clear logs and exit status; does **not** write to Navidrome library yet. Next increments: identifiable album and tags, verified SMB staging/publication, Navidrome playback, reliable watcher, auto-eject and reboot persistence. See `PLAN.md`.
+
+## 8. Open questions / decisions for later
+
+1. Which Windows CLI ripper supports this DW316 unattended, accurately and with robust CLI/logs?
+2. How to calculate compatible Disc ID and obtain/review multiple MusicBrainz edition matches?
+3. Which FLAC tagger reliably writes Vorbis comments and embedded cover art?
+4. Which SMB UNC path/account works from unattended Task Scheduler and has appropriate permissions?
+5. Destination naming and how to handle compilations, multi-disc releases, Japanese names, and corrections (e.g. KIRINJI vs キリンジ).
+6. Which rip-quality threshold is required to auto-publish and when should failure eject?
+7. Navidrome scan timing and whether manual scan trigger is available and needed.
+8. Is local free disk space sufficient for staging/retry queues? Protect against uncontrolled growth.
+9. Should notifications be console/log only first, then Slack after credentials/config are securely supplied?
