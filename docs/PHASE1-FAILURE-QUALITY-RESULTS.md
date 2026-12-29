@@ -139,3 +139,29 @@ freaccmdは手動CLI抽出、全曲の基本的な形式検査、期限・中断
 
 不一致音源や部分音源を公開せず、失敗を成功扱いしない。Phase 2への移行やPRのマージは行わない。
 
+
+## レビュー後の短い比較調査と次試験（2026-12-29、未実行）
+
+Dotsの489cb7cレビュー後に公式公開ソースと配布内容だけを再確認した。追加のCD読取・排出・長い再読は行っていない。
+
+| 論点 | 確認と限界 |
+|---|---|
+| 公式版 | [公式latest release](https://github.com/enzo1982/freac/releases/latest)は確認時点で1.1.7。別の安定版へ上げれば直るという根拠は得られない。continuous/masterは配布版と同一視しない |
+| 最終曲の境界 | [BoCA 1.0.6](https://github.com/enzo1982/boca/blob/v1.0.6/components/decoder/cdrip/cdrip.cpp#L394)では正offsetの最終曲にappendSamplesを設定し、読取bytes==0時にゼロを返す経路がある。masterにも同種の経路が残る。現象の根本原因や修正版バイナリの存在まで立証したものではない |
+| lead-out | この最終曲境界の経路と[設定](https://github.com/enzo1982/boca/blob/v1.0.6/components/decoder/cdrip/config.cpp)から、offset補正時にlead-out外を実読できる設定は確認できなかった。DW316自体のoverread能力は未測定。補完された長さやAR一致を、末尾6サンプルの実読の証拠としない |
+| 代替：CUETools Console Ripper | 取得済み公式2.2.6 ZIPにCUETools.Ripper.Console.exeが存在することを読み取り確認。[ソース](https://github.com/gchudov/cuetools.net/blob/v2.2.6/CUETools.Ripper.Console/Program.cs)にはdrive/offset/secure/C2指定と単一WAV+CUE出力がある。ただしメタデータ自動照会、例外時の終了値、同梱部品のライセンス差、境界の実読・中断保全は別確認が必要。今回は起動していない |
+| その他の元候補 | Express Ripは元比較でAR・残存エラー・offset境界の根拠が不足。CoreConverterはCD抽出CLI未立証、CUERipper GUIはCLI要件を満たす証拠に転用できない。今回の最短切り分けより優先する新根拠はない |
+
+**推奨する次試験は一つ：同じfreaccmd 1.1.7／分離したread offset +6設定で、最終曲11だけを非圧縮PCM WAVへ抽出し、FLAC経路との差を切り分ける。** これは原因調査であり、採用合格を約束する試験ではない。全曲を繰り返す前に、約226秒の音源1曲へ限定する。
+
+- 事前に実機対応とTOC同一性を再確認し、専用portableコピーのヘルプでsndfileエンコーダーのWAV指定を確認する。[公開コンポーネント](https://github.com/enzo1982/boca/blob/v1.0.6/components/encoder/sndfile/sndfile.cpp)はsndfile-enc、WAV形式を定義するが、配布CLIのヘルプを確認せず実行引数を確定しない。
+- 条件：track 11、read offset +6、DSP無効、44.1 kHz/16-bit/2ch、新規出力先、曲timeout 600秒／外側900秒、stdout/stderrと設定ハッシュ保存。既存FLACを入力変換して代用せず、CDからWAVへ読む。
+- 長さ検査：RIFFのdata chunkを独立に読み、4で割ったステレオサンプル数をTOCの9,987,180と比較する。44-byte固定ヘッダーを仮定しない。
+- 精度検査：WAVのPCMと、保持済み+6最終曲FLACを独立デコードしたPCMを比較する。さらに全曲の別コピーで11曲目だけを新WAVへ参照する検証用CUEを作り、ARCUE offset 0の主判定・confidence・padding診断を確認する。元CUE・元音声は不変とし、検証用CUEの変更も明記する。
+- 6不足がWAVでも再現すればFLACエンコーダーだけの問題という仮説を退け、長さ不合格を保持して次候補判断へ戻す。長さが合っても自動補完の可能性を調べ、実読の証拠がない末尾を「正しく回収」としない。不一致／DB不可／補完診断ありは要確認として保全する。推定・合成・補完による成功化はしない。
+
+**停止と保全の仕様は緩和しない。** 完成済み音声、停止後に存在する部分ファイル、ログを保全する。[worker.cpp](https://github.com/enzo1982/freac/blob/v1.1.7/src/engine/worker.cpp#L458)のcancel時削除は実測と整合する。安全な代案は、将来の手動試験を1曲ごとの独立起動とし、通常停止要求では現在曲の自然終了後に次曲を起動しない方法。現在曲の終了までは待つため即時停止とは異なり、期限超過時の強制停止にはファイルが未確定になる限界が残る。現時点で「部分音声を必ず有効な形で残す停止方法」や代替候補の保証は得られていない。
+
+外部照合が通信不可・DB不在・不一致なら音声と診断を保全し、未検証／要確認として公開しない案を維持する。仕様変更や採用確定は本人確認前に行わない。
+
+本人の必要操作は、まず保持済みの正常系出力の冒頭・末尾・曲境界の試聴と所見共有。上記次試験は同じ許可済みCDが挿入された状態で次回の限定承認を使う計画であり、今回は実行しない。空トレイ／データCDは別試験として、本人の取り出し・差替えが必要になった時点でまとめて依頼する。困難盤は別途明示許可が得られるまで使用しない。
