@@ -91,6 +91,6 @@ npm test
 
 プロセス停止は直接起動したhandleだけを対象とする。任意の孫プロセスを起動するラッパー、親プロセス強制終了や端末閉鎖、停電時の保全を保証しない。Windowsグループ隔離のため親異常終了時に子が残る可能性も未検証。stale lockがあれば自動で再開・削除せず、プロセスとjobを確認する。これらを常駐化・再起動耐性の実装済み証拠にはしない。
 
-実機結合のレビュー後、次sliceの外部照合に着手したが、公式ARCUEのCTDB repairデータ取得分岐とoffset時の仮想paddingが今回の実行制限を満たさず、DB照会前に停止した。[根拠と次の設計判断](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)を参照。アダプターは未実装でnot-runのまま。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
+実機結合のレビュー後、公式ARCUEはCTDB repairデータ取得分岐と仮想paddingのため実行前に停止した。[停止理由](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)は維持。その後Dotの承認で[オフラインAR v2最小実装](PHASE2-AR-V2-OFFLINE.md)だけを追加し、check/build/9ファイル133テストに合格した。実HTTP transport、実FLAC接続、CLI照会は未提供で、外部not-runは変えていない。第三者アクセス合意・HTTPS・CTDB限定取得・AR単独の総合判定はレビュー待ち。今回はここで停止する。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
 
 参考：[Node releases](https://nodejs.org/en/about/previous-releases)、[child_process](https://nodejs.org/api/child_process.html)、[Vitest guide](https://vitest.dev/guide/)、[TypeScript strict](https://www.typescriptlang.org/tsconfig/strict.html)。

@@ -34,7 +34,7 @@ node dist/cli.js rip --config local.config.json
 
 実行結果、終了値、設計理由、未検証点は[Phase 2実装ノート](docs/PHASE2-MANUAL-CLI.md)を参照。[仕様](docs/SPEC.md)、[計画・承認記録](docs/PLAN.md)、[Phase 1条件付き採用の条件](docs/PHASE1-CLOSEOUT-RECOMMENDATION.md)も維持します。安全修正後のprobeと、同じ許可済みCDの全11曲のローカル検査・Phase 1出力との全hash一致を[実機結合で確認](docs/PHASE2-INTEGRATION-RESULTS.md)しました。オンライン照合は未実装でreview-requiredのまま、Phase 2全体の完了ではありません。
 
-外部照合の次sliceは、公式ARCUEにrepairデータ取得と仮想paddingの経路が見つかったため、今回の禁止条件に従い実照会前に停止しています。[ブロッカーと次案](docs/PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)を参照。
+外部照合では、公式ARCUEのrepairデータ取得・仮想paddingを避けるため[AR v2のオフライン計算と架空応答テスト](docs/PHASE2-AR-V2-OFFLINE.md)を追加しました。check/build/133テスト合格。実通信・実ファイル接続・CLI照会は未提供で、CTDBと総合判定はnot-runのままです。DBの第三者アクセス合意など、[残るブロッカー](docs/PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)も記録しています。
 
 将来の目標は、CD識別→タグ・アート→安全なSMB公開→Navidrome再生→排出。後続フェーズは別途承認後に進めます。DRM回避や既存ライブラリの上書きは対象外です。
 
