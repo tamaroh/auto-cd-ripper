@@ -3,10 +3,13 @@ export interface Device {
 }
 export interface TocTrack { number: number; offsetSectors: number; lengthSectors: number; expectedSamples: number }
 export interface Toc { firstTrack: number; lastTrack: number; leadout: number; tracks: TocTrack[] }
-export type Termination = 'none' | 'deadline' | 'aborted' | 'output-limit' | 'error';
+export type Termination = 'none' | 'deadline' | 'aborted' | 'output-limit' | 'error' | 'drain-timeout' | 'not-started';
 export interface ProcessResult {
   code: number | null; signal: string | null; termination: Termination;
   stdout: string; stderr: string; error: string | null;
+  pid: number | null; processState: 'not-started' | 'exited' | 'unknown';
+  drainComplete: boolean; safeToReleaseLock: boolean;
+  bindingEvidence?: { device: Device; enginePath: string; toc: Toc };
 }
 export interface AudioCheck {
   track: number; decodeOk: boolean; sampleRate: number; bits: number; channels: number;

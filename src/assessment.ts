@@ -13,7 +13,7 @@ export function assess(input: {
     const expected = input.toc.tracks.find(t => t.number === run.track);
     if (!expected || seen.has(run.track)) issues.push(`Unexpected/duplicate track ${run.track}`);
     seen.add(run.track);
-    if (run.process.code !== 0 || run.process.termination !== 'none' || run.process.error)
+    if (run.process.code !== 0 || run.process.termination !== 'none' || run.process.error || !run.process.safeToReleaseLock)
       issues.push(`Track ${run.track}: process did not finish normally`);
     // Phase 1 proved that timeout/error diagnostics can appear on stdout with exit 0.
     if (/(?:error|warning|timeout|timed out|skipp|abort|cancel|failed|couldn.t|fallback)/i.test(run.process.stdout + run.process.stderr))

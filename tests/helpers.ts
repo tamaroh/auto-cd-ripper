@@ -7,7 +7,8 @@ import type { AudioCheck, ProcessResult } from '../src/model.js';
 
 export const tocText = 'First track : 1\nLast track : 1\nLength : 225 sectors ( 00:03.00)\nTrack 1 : 150 75 ( 00:01.00)\n';
 export const toc = parseToc(tocText);
-export const normalProcess: ProcessResult = { code: 0, signal: null, termination: 'none', stdout: 'done', stderr: '', error: null };
+export const normalProcess: ProcessResult = { code: 0, signal: null, termination: 'none', stdout: 'done', stderr: '', error: null,
+  pid: 123, processState: 'exited', drainComplete: true, safeToReleaseLock: true };
 export const normalAudio: AudioCheck = { track: 1, decodeOk: true, sampleRate: 44100, bits: 16, channels: 2,
   declaredSamples: 44100, decodedSamples: 44100, md5Matches: true, sha256: 'fixture', errors: [] };
 export async function temp(): Promise<string> {

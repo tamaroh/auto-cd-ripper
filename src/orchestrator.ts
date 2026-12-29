@@ -9,14 +9,14 @@ export interface Adapters {
   inspect(signal: AbortSignal): Promise<Device[]>;
   toc(device: Device, signal: AbortSignal, label: string): Promise<Toc>;
   prepareEngine(device: Device, signal: AbortSignal): Promise<void>;
-  rip(track: TocTrack, device: Device, directory: string, signal: AbortSignal): Promise<ProcessResult>;
+  rip(track: TocTrack, device: Device, directory: string, signal: AbortSignal, canStart: () => boolean): Promise<ProcessResult>;
   verify(track: TocTrack, directory: string, signal: AbortSignal): Promise<AudioCheck>;
   external?(toc: Toc, checks: AudioCheck[], signal: AbortSignal): Promise<ExternalCheck>;
 }
 export async function identify(config: Config, adapters: Adapters, signal: AbortSignal): Promise<Device> {
   const devices = await adapters.inspect(signal);
   const matches = devices.filter(d => d.pnpDeviceId === config.device.pnpDeviceId);
-  if (matches.length !== 1 || matches[0]!.name !== config.device.name || !/^[A-Z]:$/i.test(matches[0]!.drive))
+  if (devices.length !== 1 || matches.length !== 1 || matches[0]!.name !== config.device.name || !/^[A-Z]:$/i.test(matches[0]!.drive))
     throw new Error('Pinned optical device is not uniquely identified');
   if (!matches[0]!.mediaLoaded) throw new Error('No media in the pinned device');
   return matches[0]!;
@@ -40,7 +40,18 @@ export async function runManualRip(config: Config, adapters: Adapters, job: JobS
       if (stop.requested) break;
       const directory = await job.trackDirectory(track.number);
       await job.record('track-start', { track: track.number });
-      const process = await adapters.rip(track, device, directory, stop.signal);
+      if (stop.requested) break;
+      const process = await adapters.rip(track, device, directory, stop.signal, () => !stop.requested);
+      if (process.processState === 'not-started' && stop.requested) {
+        await job.record('track-not-started', { track: track.number, process });
+        break;
+      }
+      if (!process.safeToReleaseLock || job.needsRecovery) {
+        job.observeProcess(process);
+        runs.push({ track: track.number, process, audio: null });
+        await job.record('process-uncertain', process);
+        throw new Error('Uncertain process/stdio; retain lock and do not start further tools');
+      }
       // Validate whatever remains, even after exit 0, deadline, abort or diagnostics.
       const audio = await adapters.verify(track, directory, stop.signal);
       runs.push({ track: track.number, process, audio });
@@ -50,7 +61,7 @@ export async function runManualRip(config: Config, adapters: Adapters, job: JobS
       if (partial.status === 'failed' || partial.status === 'stopped') break;
     }
     // A fresh read is only attempted if a forced cancel/deadline did not abort the adapters.
-    if (!stop.signal.aborted) {
+    if (!stop.signal.aborted && !job.needsRecovery) {
       const lastDevice = await identify(config, adapters, stop.signal);
       tocUnchanged = sameToc(await adapters.toc(lastDevice, stop.signal, 'toc-after'), initial);
     }

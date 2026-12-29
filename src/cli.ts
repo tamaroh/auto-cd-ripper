@@ -6,7 +6,7 @@ import { assess } from './assessment.js';
 import { StopControl, notRun } from './model.js';
 import { identify, runManualRip } from './orchestrator.js';
 import { checkLocalVolume, nativeAdapters } from './native.js';
-import { JobStore, acquireLock } from './staging.js';
+import { JobStore, acquireLock, finalizeLease, type DeviceLease } from './staging.js';
 import { parseToc, sameToc } from './toc.js';
 import { verifyFlac } from './verification.js';
 import { parseDevices, readWindowsState } from './windows.js';
@@ -55,7 +55,7 @@ async function main(args: string[]): Promise<number> {
   const job = await JobStore.create(config.stagingRoot);
   process.stdout.write(JSON.stringify({ jobDirectory: job.directory }) + '\n');
   process.on('SIGINT', interrupt);
-  let release: (() => Promise<void>) | undefined;
+  let lease: DeviceLease | undefined;
   try {
     if (command === 'validate') {
       const tocFile = flags.get('--toc'), audioDirectory = flags.get('--audio-dir');
@@ -71,9 +71,9 @@ async function main(args: string[]): Promise<number> {
       }
       const runs = [];
       for (const track of toc.tracks) {
-        const audio = await verifyFlac(config.tools, path.join(path.resolve(audioDirectory), String(track.number).padStart(2, '0') + '.flac'), track.number, job.directory, stop.signal);
+        const audio = await verifyFlac(config.tools, path.join(path.resolve(audioDirectory), String(track.number).padStart(2, '0') + '.flac'), track.number, job.directory, stop.signal, job.run.bind(job));
         runs.push({ track: track.number, audio, process: { code: 0, signal: null, termination: 'none' as const,
-          stdout: '', stderr: '', error: null } });
+          stdout: '', stderr: '', error: null, pid: null, processState: 'not-started' as const, drainComplete: true, safeToReleaseLock: true } });
       }
       const result = assess({ toc, runs, external: notRun, stopped: stop.requested,
         deadline: false, tocUnchanged: true, unexpectedFiles });
@@ -81,7 +81,7 @@ async function main(args: string[]): Promise<number> {
       process.stdout.write(JSON.stringify(result, null, 2) + '\n');
       return result.status === 'failed' ? 1 : result.status === 'stopped' ? 3 : 2;
     }
-    release = await acquireLock(config.stagingRoot, config.device.pnpDeviceId);
+    lease = await acquireLock(config.stagingRoot, config.device.pnpDeviceId);
     const adapters = nativeAdapters(config, job);
     if (command === 'probe') {
       const device = await identify(config, adapters, stop.signal);
@@ -98,7 +98,7 @@ async function main(args: string[]): Promise<number> {
     await job.record('cli-error', { message: String(e) });
     await job.save('failure.json', { status: 'failed', message: String(e), publicationImplemented: false });
     throw e;
-  } finally { process.off('SIGINT', interrupt); await release?.(); }
+  } finally { process.off('SIGINT', interrupt); await finalizeLease(lease, job); }
 }
 main(process.argv.slice(2)).then(code => { process.exitCode = code; }).catch(e => {
   process.stderr.write(String(e) + '\n'); process.exitCode = 1;

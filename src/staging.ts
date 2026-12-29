@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, mkdir, mkdtemp, open, readdir, realpath, statfs, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { runProcess, type ProcessRunner, type RunOptions } from './process.js';
+import type { ProcessResult } from './model.js';
 
 export async function assertPlainLocalPath(value: string): Promise<string> {
   if (!path.isAbsolute(value) || /^(?:\\\\|\/\/)/.test(value)) throw new Error('Use an absolute local path, not a network share');
@@ -15,13 +17,24 @@ export async function assertPlainLocalPath(value: string): Promise<string> {
   return absolute;
 }
 export class JobStore {
-  private constructor(readonly directory: string) {}
-  static async create(root: string): Promise<JobStore> {
+  readonly processRisks: ProcessResult[] = [];
+  get needsRecovery(): boolean { return this.processRisks.length > 0; }
+  private constructor(readonly directory: string, private readonly runner: ProcessRunner) {}
+  static async create(root: string, runner: ProcessRunner = runProcess): Promise<JobStore> {
     const safe = await assertPlainLocalPath(root);
     await mkdir(safe, { recursive: true });
     const canonical = await realpath(safe);
     if (canonical.toLowerCase() !== safe.toLowerCase()) throw new Error('Staging path changed through a reparse point');
-    return new JobStore(await mkdtemp(path.join(safe, 'job-')));
+    return new JobStore(await mkdtemp(path.join(safe, 'job-')), runner);
+  }
+  async run(options: RunOptions): Promise<ProcessResult> {
+    if (this.needsRecovery) throw new Error('Process activity uncertain; no further native commands before recovery');
+    const result = await this.runner(options);
+    this.observeProcess(result);
+    return result;
+  }
+  observeProcess(result: ProcessResult): void {
+    if (!result.safeToReleaseLock && !this.processRisks.includes(result)) this.processRisks.push(result);
   }
   async record(type: string, detail: unknown): Promise<void> {
     await writeFile(path.join(this.directory, 'events.jsonl'), JSON.stringify({ at: new Date().toISOString(), type, detail }) + '\n', { flag: 'a' });
@@ -43,6 +56,11 @@ export class JobStore {
       if (!item.isFile()) continue;
       const absolute = path.join(item.parentPath, item.name);
       if (/\.(?:flac|temp)$/i.test(item.name)) {
+        if (this.needsRecovery) {
+          files.push({ path: path.relative(this.directory, absolute), bytes: (await lstat(absolute)).size,
+            sha256: null, note: 'Uncertain writer: metadata snapshot only, no hash claimed' });
+          continue;
+        }
         const hash = createHash('sha256');
         let bytes = 0;
         for await (const chunk of createReadStream(absolute)) { bytes += (chunk as Buffer).length; hash.update(chunk as Buffer); }
@@ -57,12 +75,31 @@ export class JobStore {
   }
 }
 /** One configured staging root must be shared by all jobs for a device. No stale-lock removal. */
-export async function acquireLock(root: string, deviceId: string): Promise<() => Promise<void>> {
+export interface DeviceLease {
+  release(): Promise<void>;
+  retain(details: unknown): Promise<void>;
+}
+export async function acquireLock(root: string, deviceId: string): Promise<DeviceLease> {
   const directory = path.join(await assertPlainLocalPath(root), 'locks');
   await assertPlainLocalPath(directory);
   await mkdir(directory, { recursive: true });
   const lock = path.join(directory, createHash('sha256').update(deviceId).digest('hex') + '.lock');
   const handle = await open(lock, 'wx');
   await handle.writeFile(JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }));
-  return async () => { await handle.close(); await unlink(lock); };
+  return {
+    release: async () => { await handle.close(); await unlink(lock); },
+    retain: async details => {
+      try {
+        await handle.truncate(0);
+        await handle.write(JSON.stringify({ status: 'recovery-required', details }), 0, 'utf8');
+        await handle.sync();
+      } finally { await handle.close(); } // The lock file deliberately remains.
+    },
+  };
+}
+export async function finalizeLease(lease: DeviceLease | undefined, job: JobStore): Promise<void> {
+  if (!job.needsRecovery) { await lease?.release(); return; }
+  const details = { jobDirectory: job.directory, processes: job.processRisks, lockRetained: Boolean(lease) };
+  try { await job.save('recovery-required.json', details); }
+  finally { await lease?.retain(details); }
 }

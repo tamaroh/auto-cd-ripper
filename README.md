@@ -18,6 +18,8 @@ node dist/cli.js devices
 
 config.example.jsonをlocal.config.jsonへコピーし、機器の正確なPNPDeviceID、ツールの絶対パス、専用ローカルstagingRoot、許可済みCDの独立TOCを設定してください。例のTOCは合成テスト用のダミーです。まず読み取り確認だけを行います。
 
+MVPの抽出対象は、光学ドライブが1台だけで、確認済みDW316型・PNP機器・engine列挙が一意に対応する場合に限定します。複数ドライブ、列挙や機器の変化、不明な対応は拒否します。portableは許可リスト20ファイルだけをコピーし、元フォルダーの任意の私有ファイルを持ち込みません。
+
 ```powershell
 node dist/cli.js probe --config local.config.json
 # 実CDの使用許可とTOC一致を確認した後だけ実行
@@ -26,9 +28,11 @@ node dist/cli.js rip --config local.config.json
 
 既存出力は再利用せず、失敗・停止時も音声とログを保持します。Ctrl+Cの1回目は現在曲の終了を待つ通常停止、2回目は起動プロセスの強制停止です。終了値0だけで音質を証明しません。
 
+終了確認とpipe回収には別々の期限があります。kill失敗・稼働不明・継承pipeの回収不能なら復旧記録と機器ロックを残し、次のnative処理を止めます。ロックを自動削除して再開しません。
+
 テストは合成非音楽FLACだけを生成します。独立XiphツールをPATHまたはFLAC_TEST_EXE／METAFLAC_TEST_EXEへ設定してからnpm testを実行します。生成物・設定・実音声はGitへ追加しません。
 
-実行結果、終了値、設計理由、未検証点は[Phase 2実装ノート](docs/PHASE2-MANUAL-CLI.md)を参照。[仕様](docs/SPEC.md)、[計画・承認記録](docs/PLAN.md)、[Phase 1条件付き採用の条件](docs/PHASE1-CLOSEOUT-RECOMMENDATION.md)も維持します。実機probeは確認済みですが、このコードでの実リッピングはまだ結合検証していません。
+実行結果、終了値、設計理由、未検証点は[Phase 2実装ノート](docs/PHASE2-MANUAL-CLI.md)を参照。[仕様](docs/SPEC.md)、[計画・承認記録](docs/PLAN.md)、[Phase 1条件付き採用の条件](docs/PHASE1-CLOSEOUT-RECOMMENDATION.md)も維持します。初回版の実機probeは確認済みですが、安全修正後の実機再確認と、このコードでの実リッピングはまだ結合検証していません。
 
 将来の目標は、CD識別→タグ・アート→安全なSMB公開→Navidrome再生→排出。後続フェーズは別途承認後に進めます。DRM回避や既存ライブラリの上書きは対象外です。
 

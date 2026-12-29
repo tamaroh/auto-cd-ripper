@@ -29,6 +29,8 @@ node dist/cli.js validate --config local.config.json --toc approved-toc.txt --au
 
 実機コマンドはWindows nativeのみ。stagingは固定ローカルボリュームに限定し、UNC・ネットワークドライブ・symlink/junction・既存job/trackの再利用を拒否する。毎回新しいjobと単曲出力先を作り、同じ機器の全jobは同じstagingRootを共有する。ロックはそのroot内で排他するため、異なるrootや別の手動リッパーまで排他できるとはしない。stale lockの自動解除はない。
 
+抽出のMVPは単一光学ドライブに限定する。CIM機器数が1、確認済みDW316型、PNP識別子、TOCを読んだ機器、engine側の全列挙も1台で同型、という一意対応を初回と各曲のspawn直前に確認する。enginePathを起動用にキャッシュせず、観測した機器・ドライブ文字・列挙pathが初回から変われば起動拒否。各曲の実引数と直前のdevice／TOC／enginePathを結果に保持する。これは最終照会後の物理的な抜き差しまで原子的に固定するAPIではないため、処理中の構成変更を許可する証拠にはしない。
+
 ## 結果と停止
 
 | 終了値 | 意味 |
@@ -44,6 +46,8 @@ Ctrl+Cの1回目は現在曲の自然終了を待ち、次曲を起動しない�
 
 job内のevents.jsonl、request/result、ツール版を識別するhash、元のstdout/stderr、音声・残存tempを保持する。原音声の削除・タグ編集・offset補完はしない。独立デコードPCMはカウントとMD5だけに流し、音声として再生・保存しない。0-byte tempも勝手に消さない。
 
+プロセス実行期限、kill後の終了確認猶予（既定2秒）、root終了後のpipe drain期限（既定2秒）を分離した。rootのexitだけではabort監視を解除せず、pipeを別プロセスが保持しても無期限にcloseを待たない。回収不能時は読み取り側だけを閉じ、他PIDを停止しない。killのfalse／例外や終了未確認はprocessState=unknown、safeToReleaseLock=falseとし、recovery-required.jsonとロックを残す。新たなnativeコマンドも拒否する。未確認writerのinventoryはサイズ等のsnapshotのみで、変化中の音声hashを保証しない。unknown時だけ監督プロセスの有界復帰のためunrefするが、子の終了は主張せずPIDを残す。
+
 ## 小さいモジュールと設計理由
 
 | モジュール | 責務と理由 |
@@ -55,17 +59,22 @@ job内のevents.jsonl、request/result、ツール版を識別するhash、元�
 | staging | 新規ディレクトリ、排他、空き容量、ログ・inventory保持。エンジンに上書き確認がない前提で出力先を分ける |
 | orchestrator / cli | 単曲を逐次起動し各境界で機器・TOCを再確認。製品の入口とアダプター注入によるテストを分ける |
 
-freaccmd本体とlibdiscidはPhase 1確認済みのhashを固定する。portable一式をjob内へコピーし、専用phase2-manualプロファイルを新規作成するため、元のfreac.xmlは変更しない。アプリは音楽の抽出アルゴリズムを実装しない。
+freaccmd本体とlibdiscidはPhase 1確認済みのhashを固定する。portableの再帰コピーは行わない。resources/freac-1.1.7-x64-runtime.jsonに列挙した20ファイル（CLIと同梱core/CDRip/FLAC等DLL、COPYING、Readme）だけをjob内へコピーし、専用phase2-manualプロファイルを新規作成する。GUI・外部command encoder・通知音源・任意の私有ファイル・元のfreac.xmlはコピーしない。コピー元とコピー後の全20ファイルをsize/SHA-256で確認し、実行先の未知ファイル・DLL変更・profile変更も起動前に拒否する。アプリは音楽の抽出アルゴリズムを実装しない。
+
+manifestはscripts/Build-FreacManifest.ps1で、Phase 1記録済みZIP SHA-256 `EF45665AAE6C1C0EB4C0ECD8ECC6BED24F02F3CDDF6CFD72D8E5C9BC858BF110`の明示entryから生成した。20ファイルのhashとscopeをコードレビュー可能にし、runtimeのZIP展開やsource全体の走査はしない。これは公式配布先から取得した当時の記録物との同一性で、メーカー公開チェックサムやOS由来DLLまで独立認証したという主張ではない。バイナリはリポジトリに含めない。
 
 ## 実行した検証
 
-- Node 24.14.1、npm 11.11.0、TypeScript 7.1.2、Vitest 5.1.2。型検査・build・4ファイル29テストに合格。npm導入時のauditは0件、install scriptsは実行していない。
+- Node 24.14.1、npm 11.11.0、TypeScript 7.1.2、Vitest 5.1.2。レビュー修正後、型検査・build・6ファイル60テストに合格。npm導入時のauditは0件、install scriptsは実行していない。
 - このセッションの制限付き環境ではWindows PowerShellのスクリプト照会が拒否されたため、DriveInfoを含むCLI入口テストは正規の対象限定承認で実行した。実行ポリシー・恒久設定・Full accessは変更していない。失敗や空出力を成功にする処理はない。
 - 合成非音楽PCM（無音）の44,100／44,094 stereo framesをXiphで有効FLACへ変換し、実際の全デコードで両方が有効と確認。期待TOCの44,100に対して不足側は、exit 0／外部matchedのモックがあっても失敗になる。
 - ビルド済みCLIのvalidate入口を、スペースを含む設定パスと実FLACで確認。正常はreview-required/2、不足はfailed/1。原ファイルhash不変。
 - 実際のNode子プロセスで期限・強制停止・exit後タイマー解放・別PIDへの非干渉を確認。書きかけの非音楽バイナリと完成済みファイル・ログを保持できた。これは実freaccmdの書込み途中FLACの証明ではない。
 - 未挿入／非音声／異なる機器／不明または変化したTOCで、リッパーが起動しないことをモックで確認。境界停止、部分・完成ファイル保持、未知ファイル拒否、外部不一致／未実行も検証。
-- 正規の限定承認で、実CLIのprobe入口から現在の許可済みDW316／元CDを確認し、保存済み11曲TOCと一致、exit 0、extractionAttempted=false。新規音声抽出・排出・CD書込みなし。
+- 初回a42ad9e時点では正規の限定承認で実CLI probeが許可済みDW316／元11曲TOCと一致、exit 0、抽出なしだった。今回の安全修正後は実機再照会やripを実施しておらず、従来のprobeを修正後実機成功とは扱わない。
+- 列挙path変更、同型別PNP、文字変更、複数機器、TOC変化、途中の機器変化で実rip runnerへ進まない回帰を追加。遅いtrackDirectory／recordとnative準備中の境界停止、最後の同期beforeSpawn gateを確認。
+- 実際の自己終了する非音楽Node子で、root終了後に別PIDが継承pipeを保持するケースと、その間の全体期限を検証。別PIDを停止せず失敗を返し、lock保持を確認。kill false／例外も終了不明として保持し、自然終了後も自動でlockを解除しないことを確認。
+- 合成パッケージでsource/copyのEXE・DLL変更、未知DLL、profile変更、path逸脱、重複を拒否し、私有ファイルをコピーしないことを検証。記録済み実パッケージからも20ファイルをコピーし全hash一致を確認したが、コピーを実行してのモジュール読込やripはまだ検証していない。
 
 ```powershell
 $env:FLAC_TEST_EXE='C:\Tools\flac-1.5.0\flac.exe'
@@ -85,4 +94,3 @@ npm test
 次はこのPRのレビュー後、同じ許可済み盤・新規出力で小さい実機リッピング結合と外部照合アダプターを分けて検証する。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
 
 参考：[Node releases](https://nodejs.org/en/about/previous-releases)、[child_process](https://nodejs.org/api/child_process.html)、[Vitest guide](https://vitest.dev/guide/)、[TypeScript strict](https://www.typescriptlang.org/tsconfig/strict.html)。
-

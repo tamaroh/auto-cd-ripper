@@ -1,16 +1,17 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runProcess } from './process.js';
+import { runProcess, type ProcessRunner } from './process.js';
 import type { Device } from './model.js';
 const script = fileURLToPath(new URL('../scripts/Read-WindowsState.ps1', import.meta.url));
-export async function readWindowsState(executable: string, mode: 'Devices' | 'Volume', signal?: AbortSignal, root?: string): Promise<unknown> {
+export async function readWindowsState(executable: string, mode: 'Devices' | 'Volume', signal?: AbortSignal, root?: string,
+  runner: ProcessRunner = runProcess): Promise<unknown> {
   if (process.platform !== 'win32') throw new Error('Device operations require native Windows');
   // Legacy Windows PowerShell loses redirected output in a detached console.
   // These bounded read-only queries run outside the audio engine's console group.
-  const result = await runProcess({ executable, timeoutMs: 35_000, isolateConsole: false,
+  const result = await runner({ executable, timeoutMs: 35_000, isolateConsole: false,
     args: ['-NoProfile', '-NonInteractive', '-File', path.resolve(script), '-Mode', mode, ...(root ? ['-Path', root] : [])],
     ...(signal ? { signal } : {}) });
-  if (result.code !== 0 || result.termination !== 'none' || result.error) throw new Error(`Windows query failed: ${result.stderr || result.error}`);
+  if (result.code !== 0 || result.termination !== 'none' || result.error || !result.safeToReleaseLock) throw new Error(`Windows query failed: ${result.stderr || result.error}`);
   const text = result.stdout.replace(/^\uFEFF/, '').trim();
   if (!text) throw new Error('Windows query returned no JSON; identity/volume was not proved');
   return JSON.parse(text) as unknown;

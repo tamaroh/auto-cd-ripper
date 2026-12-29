@@ -19,11 +19,12 @@ function adapters(overrides: Partial<Adapters> = {}): Adapters {
 const twoToc = parseToc('First track : 1\nLast track : 2\nLength : 300 sectors ( 00:04.00)\nTrack 1 : 150 75 ( 00:01.00)\nTrack 2 : 225 75 ( 00:01.00)\n');
 
 describe('preflight and independent decision gates', () => {
-  test.each(['empty', 'wrong-id', 'duplicate', 'no-audio', 'changed-disc'])('rejects %s before starting a rip', async mode => {
+  test.each(['empty', 'wrong-id', 'duplicate', 'other-optical', 'no-audio', 'changed-disc'])('rejects %s before starting a rip', async mode => {
     const root = await temp(), job = await JobStore.create(root), a = adapters();
     if (mode === 'empty') a.inspect = vi.fn(async () => [{ ...device, mediaLoaded: false }]);
     if (mode === 'wrong-id') a.inspect = vi.fn(async () => [{ ...device, pnpDeviceId: 'OTHER' }]);
     if (mode === 'duplicate') a.inspect = vi.fn(async () => [device, device]);
+    if (mode === 'other-optical') a.inspect = vi.fn(async () => [device, { ...device, pnpDeviceId: 'OTHER-OPTICAL' }]);
     if (mode === 'no-audio') a.toc = vi.fn(async () => { throw new Error('No actual audio tracks'); });
     if (mode === 'changed-disc') a.toc = vi.fn(async () => twoToc);
     const result = await runManualRip(config(root), a, job);
@@ -68,6 +69,22 @@ describe('preflight and independent decision gates', () => {
   });
 });
 describe('stop and preservation', () => {
+  test.each(['trackDirectory', 'record'] as const)('stop during slow %s prevents the next spawn', async phase => {
+    const root = await temp(), job = await JobStore.create(root), stop = new StopControl(), a = adapters();
+    if (phase === 'trackDirectory') {
+      const original = job.trackDirectory.bind(job);
+      vi.spyOn(job, 'trackDirectory').mockImplementation(async track => {
+        const directory = await original(track); await new Promise(r => setTimeout(r, 10)); stop.requestBoundary(); return directory;
+      });
+    } else {
+      const original = job.record.bind(job);
+      vi.spyOn(job, 'record').mockImplementation(async (type, detail) => {
+        await original(type, detail); if (type === 'track-start') { await new Promise(r => setTimeout(r, 10)); stop.requestBoundary(); }
+      });
+    }
+    const result = await runManualRip(config(root), a, job, stop);
+    expect(result.status).toBe('stopped'); expect(a.rip).not.toHaveBeenCalled(); expect(a.verify).not.toHaveBeenCalled();
+  });
   test('boundary stop finishes current audio without aborting, then suppresses the next track', async () => {
     const root = await temp(), job = await JobStore.create(root), stop = new StopControl();
     const a = adapters({ toc: async () => twoToc, rip: vi.fn(async (_t, _d, dir, signal) => {
@@ -99,7 +116,7 @@ describe('stop and preservation', () => {
   test('single-root drive lock rejects a concurrent job, then releases only its own lock', async () => {
     const root = await temp(), release = await acquireLock(root, 'DEVICE');
     await expect(acquireLock(root, 'DEVICE')).rejects.toThrow();
-    const other = await acquireLock(root, 'OTHER'); await other(); await release();
-    const again = await acquireLock(root, 'DEVICE'); await again();
+    const other = await acquireLock(root, 'OTHER'); await other.release(); await release.release();
+    const again = await acquireLock(root, 'DEVICE'); await again.release();
   });
 });

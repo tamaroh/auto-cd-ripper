@@ -48,7 +48,7 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 ## Phase 2 — TypeScript CLI MVP (first implementation slice; integration pending)
 
-**Status:** first small implementation PR from the approved main commit. `check`, build and 29 tests pass on Node 24.14.1 / Windows. The built CLI's real `probe` matched the authorized DW316/original TOC without extraction. Actual project-driven ripping and online external verification are not yet integrated; `rip`/`validate` without external proof return `review-required`, not success. See [implementation notes and validation](PHASE2-MANUAL-CLI.md).
+**Status:** first small implementation PR from the approved main commit. `check`, build and 60 tests pass on Node 24.14.1 / Windows. The initial a42ad9e CLI probe matched the authorized DW316/original TOC without extraction; post-review safety changes have not been rerun on hardware. Actual project-driven ripping and online external verification are not yet integrated; `rip`/`validate` without external proof return `review-required`, not success. See [implementation notes and validation](PHASE2-MANUAL-CLI.md).
 
 - [x] Initialize Node 24 LTS + TypeScript strict + Vitest, pinned dev dependencies/lockfile, documented build/check/test commands.
 - [x] Implement pinned device/TOC, direct process, independent FLAC and new local staging adapters; no shell argument interpolation. Real CLI probe verified, full rip adapter remains hardware-integration pending.
@@ -58,6 +58,7 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 - [ ] Run project-driven ripping integration on the same authorized CD/new output with pre/post TOC and artifact comparison. No extra media; no such rip performed in this first PR.
 - [x] Generate runtime-only synthetic silence FLAC fixtures: 44,100 and 44,094 stereo frames at 44.1 kHz/16-bit/2ch, both independently decodable. For expected 75 sectors ×588, the short fixture must fail length even with mocked exit 0/done/external match; never make it publishable.
 - [x] Test boundary-stop/exit races, no next-track launch after stop, owned-PID deadlines and preservation of completed/existing partial files/logs. Mock no-media/non-audio/unknown TOC without starting the ripper. See the closeout test matrix.
+- [x] Address PR #3 safety review: fresh single-DW316 CIM/TOC/engine binding, last synchronous spawn gate, bounded post-exit pipe draining/kill confirmation, retained recovery locks and a 20-file pinned runtime copy. Add software regressions; no real rip before re-review.
 - [x] Keep automatic ejection, watcher, metadata, SMB publish and service installation absent.
 - [ ] Verify physical Windows Ctrl+C isolation, real freaccmd partial-write behavior and parent-crash/descendant-process limits; they are not proved by the software-only tests.
 
@@ -129,5 +130,8 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 - 2026-12-29: Original authorized CD restored after DVD; exact independent TOC matches, 0.053 s/exit 0, no ripping. Recommend a bounded Phase 1 closeout and conditional freaccmd selection under policy A, retaining all unverified limits. Prepared synthetic non-music valid-short FLAC regression plan only; await explicit user approval before Phase 2 implementation or merge.
 
-- 2026-12-29: User approved the reviewed PR #2 merge, Phase 1 closure and conditional freaccmd adoption, and authorized Phase 2 only. New branch `feat/phase2-manual-cli` starts from squash main `6566669eb42b19d0190d3c6b0ef64a1361c33763`. First slice adds a safe manual CLI and 29 passing tests; no new ripping/metadata/publication or unauthorized merge performed.
+- 2026-12-29: User approved the reviewed PR #2 merge, Phase 1 closure and conditional freaccmd adoption, and authorized Phase 2 only. New branch `feat/phase2-manual-cli` starts from squash main `6566669eb42b19d0190d3c6b0ef64a1361c33763`. First slice adds a safe manual CLI and 29 passing tests at a42ad9e; no new ripping/metadata/publication or unauthorized merge performed.
+
+
+- 2026-12-29: PR #3 review safety fixes: single supported optical device and fresh CIM/TOC/engine binding before each spawn; late boundary-stop gates; separate process/kill/drain limits with uncertain-process lock retention; 20-file archive-derived runtime allowlist and source/copy integrity checks. check/build and 60 software tests pass. No post-review hardware calls, rip or online verification performed; safety re-review comes first.
 
