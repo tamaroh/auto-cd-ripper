@@ -13,7 +13,7 @@ This plan starts from documented assumptions, not a working implementation. **Do
 
 ## Phase 1 — CLI ripping engine spike (normal/failure paths measured; offset boundary blocker)
 
-**Status (2026-12-29):** freaccmd 1.1.7 on the authorized current Windows PC and DW316 passed the original 11-track FLAC/TOC checks. Failure/timeout/cancel/retry and external AR/CTDB verification are now measured. A native read-offset +6 reread passed decoding and external matching but its final track is 6 samples short of TOC: adoption remains blocked pending a boundary-handling decision. Internal timeout also produced a truncated, decodable FLAC with exit 0. Listening and remaining media/error cases are open. This is not proof of operation on Olivia.
+**Status (2026-12-29):** freaccmd 1.1.7 on the authorized current Windows PC and DW316 passed the original 11-track FLAC/TOC checks. Failure/timeout/cancel/retry and external AR/CTDB verification are now measured. A native read-offset +6 reread passed decoding and external matching but its final track is 6 samples short of TOC: adoption remains blocked pending a boundary-handling decision. Internal timeout also produced a truncated, decodable FLAC with exit 0. A final-track PCM WAV probe reproduced the exact same 6-sample shortfall and PCM as the prior corrected FLAC, ruling against a FLAC-only issue. New mixed-CUE DB verification is pending network permission; retained DB evidence and independent PCM equivalence are recorded separately. Listening and remaining media/error cases are open. This is not proof of operation on Olivia.
 
 See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), [original device results](PHASE1-DEVICE-RESULTS.md), [failure/quality and offset results](PHASE1-FAILURE-QUALITY-RESULTS.md), and [device test record template](PHASE1-DEVICE-RESULT-TEMPLATE.md).
 
@@ -29,6 +29,8 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 - [ ] Verify residual read-error detection with separately authorized problematic media; empty-tray/data-disc cases remain untested.
 - [x] Retain the original 11 empty temp files; prove manifest-backed, path-checked quarantine of an empty temp on a disposable copy without changing audio. The specific cause of the leftover files remains unproven.
 - [x] Verify independent AR/CTDB behavior: original audio matches all 11 AR v2 tracks at verification offset +6; 0/-6 do not. Native read offset +6 is demonstrably applied and matches AR v2 without a verifier offset.
+- [x] Execute the bounded track-11 +6-offset PCM WAV diagnostic: exit 0 in 33.313 seconds, valid RIFF PCM but 9,987,174 samples (6 short), exactly matching independently decoded corrected FLAC. Original 22 audio files unchanged.
+- [ ] Directly verify the new WAV/mixed CUE externally when scoped network permission is available; distinguish this from the already retained AR/CTDB evidence and matching PCM.
 - [ ] Resolve the native +6 final-track length failure (9,987,174 vs 9,987,180 samples). ARCUE reports frame-boundary padding, so its match does not prove stored length. Do not silently pad or publish the result.
 - [ ] Decide partial-audio retention and offline/unverified policies: Ctrl+C deleted in-progress audio, and verifier exit 0 also occurs for no-match/communication-error results.
 - [ ] Complete the remaining evidence and select an engine or explain the blocker.
@@ -96,3 +98,5 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 - 2026-12-29: User authorized testing on the current Windows PC with DW316 rather than Olivia. One-track and full 11-track normal-path extraction passed independent FLAC/TOC checks; track 1 reread matched. Engine adoption, remaining quality/lifecycle tests and Phase 2 approval remain pending.
 
 - 2026-12-29: Scoped approvals under workspace-write enabled the remaining probes without Full access. Native +6 offset reread exposed a 6-sample final-track shortfall despite AR/CTDB matching. Preserve evidence, hold adoption/Phase 1 completion, and review boundary handling and partial-audio retention before choosing the next experiment. No Phase 2 or persistence started.
+
+- 2026-12-29: Final-track WAV reproduced the +6 boundary shortfall, so do not repeat the same full-disc rip or treat it as a FLAC-only encoder defect. Keep adoption blocked; inspect an alternative candidate's boundary/retention behavior before designing another device comparison. No inferred tail padding, implementation, or publication.
