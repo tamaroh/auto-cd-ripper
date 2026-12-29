@@ -1,6 +1,6 @@
 # Product and technical specification
 
-Status: **proposed design; implementation pending** (2026-12-29).
+Status: **Phase 1 approved; Phase 2 manual CLI implementation in progress** (2026-12-29). Later workflow stages remain proposed and unimplemented.
 
 ## 1. Problem and user experience
 
@@ -61,7 +61,7 @@ A user wants to archive owned audio CDs with minimal attention. Insert a disc in
 ```text
 Dell DW316 (USB) -> Windows adapter (PowerShell / device polling)
                   -> orchestration state machine + persistent journal
-                      -> ripping adapter (Windows CLI; TBD)
+                      -> ripping adapter (conditionally selected freaccmd 1.1.7)
                       -> metadata adapter (MusicBrainz / Cover Art Archive)
                       -> tagging adapter (FLAC tagging tool; TBD)
                       -> staging / verification / duplicate checks
@@ -76,7 +76,7 @@ State examples: `IDLE` → `DETECTED` → `IDENTIFYING` → `RIPPING` → `VERIF
 
 ### Tech stack (chosen vs provisional)
 - **Chosen:** TypeScript, Node.js LTS, strict TS config, Vitest, Windows PowerShell via external process, Windows Task Scheduler when ready.
-- **Provisional:** ripper (must spike first), FLAC metadata tool (e.g. `metaflac` CLI or a well-maintained alternative), CD TOC/Disc ID tool, persistence store (SQLite or append-only journal), Pino logging, notifications (Slack optional).
+- **Provisional:** online verification adapter (not implemented in the first Phase 2 slice), FLAC metadata tool (e.g. `metaflac` CLI or a well-maintained alternative), CD TOC/Disc ID tool, persistence store (SQLite or append-only journal), Pino logging, notifications (Slack optional).
 - Prefer Node `fs`, `child_process`, `fetch` where suitable. Use external processes through secure argument handling, no shell interpolation.
 
 ## 6. Nonfunctional requirements
@@ -91,7 +91,7 @@ State examples: `IDLE` → `DETECTED` → `IDENTIFYING` → `RIPPING` → `VERIF
 
 ### 6.1 Rip quality policy selected by the user (2026-12-29)
 
-The user selected **A: preserve uncorrected engine output and qualify external verification with its offset**. This is a quality-policy decision, not engine adoption, Phase 1 completion, or permission to implement Phase 2.
+The user selected **A: preserve uncorrected engine output and qualify external verification with its offset**. That quality-policy choice alone was not implementation approval. The user subsequently approved Phase 1 closure, conditional freaccmd adoption and Phase 2 on 2026-12-29; see PLAN. No later-phase or publication approval follows.
 
 - Preserve the original extraction without sample shifting, padding, synthesis or repair. Require all intended tracks, independently decodable FLAC, the expected format and every track's independent TOC sample count. Truncated/short/missing/error output remains failed or incomplete and must not be published.
 - Record storage read offset and verification offset separately. Current evidence for the authorized DW316/test disc is uncorrected storage and external verification at +6 samples (about 0.136 ms). Do not generalize that value to other drives/firmware/discs without evidence.
@@ -114,3 +114,4 @@ MVP (manual CLI): one physically tested disc yields one FLAC per track, no trunc
 7. Navidrome scan timing and whether manual scan trigger is available and needed.
 8. Is local free disk space sufficient for staging/retry queues? Protect against uncontrolled growth.
 9. Should notifications be console/log only first, then Slack after credentials/config are securely supplied?
+

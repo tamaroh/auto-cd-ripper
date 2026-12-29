@@ -1,38 +1,34 @@
 # auto-cd-ripper
 
-Dell DW316 を使って音楽 CD を **挿入するだけ** で FLAC として取り込み、MusicBrainz でタグ付けし、Olivia-server 上の Navidrome から聴けるようにするための Windows ネイティブ自動化プロジェクト。
+Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。現在は**Phase 2の手動CLIを実装中**。Phase 1は本人承認済みで、freaccmd 1.1.7を品質基準Aのもと条件付き採用しています。
 
-> **状態：設計段階。** 現時点で実装・無人リッピング・音質検証・本番運用は未完了。ソースコードは意図的に未実装。
+最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
-## 理想の使い方
+## 準備と確認
 
-1. Olivia に接続した Dell DW316 に音楽 CD を挿入する。
-2. アプリが挿入を検知し、CD を識別・リッピングする。
-3. FLAC にタグとジャケットを埋め込み、安全に Navidrome のライブラリへ転送する。
-4. 正常完了した CD は自動排出される。Ampsonic などで再生できる。
-5. エラー・候補不一致・重複があれば、データを失わず確認待ちにする。普段の GUI 操作は不要。
+Windows、Node 24 LTS、npm、および別途配置したPhase 1確認済みのfre:ac portable／libdiscid／Xiph flac・metaflacを使用します。バイナリは同梱しません。
 
-## 想定環境
+```powershell
+npm ci --ignore-scripts
+npm run check
+npm run build
+node dist/cli.js --help
+node dist/cli.js devices
+```
 
-- **Olivia**: Windows ホスト。Dell DW316 USB 接続 DVD/CD ドライブ。
-- **Olivia-server**: Olivia 上の Hyper-V / Ubuntu Server。Navidrome は Docker Compose で稼働。
-- **保存先**: Olivia-server の `/srv/music`、Windows から SMB でアクセス。
-- **プレーヤー**: Navidrome / Ampsonic。
-- **検証済み**: PowerShell から DW316 のメディア挿入状態を読み取り、Shell.Application の `Eject` で排出できた（ユーザーの実機確認）。
-- **未検証**: 無人リッピングエンジン、正確な Disc ID、AccurateRip 相当の検証、自動タグ付け品質、SMB 書き込み、サービスアカウント実行。
+config.example.jsonをlocal.config.jsonへコピーし、機器の正確なPNPDeviceID、ツールの絶対パス、専用ローカルstagingRoot、許可済みCDの独立TOCを設定してください。例のTOCは合成テスト用のダミーです。まず読み取り確認だけを行います。
 
-詳細は [設計仕様](docs/SPEC.md)、実装順序は [計画](docs/PLAN.md)、Codex への指示は [AGENTS.md](AGENTS.md) を参照。
+```powershell
+node dist/cli.js probe --config local.config.json
+# 実CDの使用許可とTOC一致を確認した後だけ実行
+node dist/cli.js rip --config local.config.json
+```
 
-## 技術方針
+既存出力は再利用せず、失敗・停止時も音声とログを保持します。Ctrl+Cの1回目は現在曲の終了を待つ通常停止、2回目は起動プロセスの強制停止です。終了値0だけで音質を証明しません。
 
-TypeScript / Node.js、PowerShell（Windows ドライブ制御）、Vitest を採用。リッピングそのものは実績ある外部エンジンに委譲する（**エンジン未選定**）。MusicBrainz API と Cover Art Archive を用い、FLAC タグの編集は検証後に実装手段を決める。Windows タスクスケジューラによる無人起動は最終段階で実装する。
+テストは合成非音楽FLACだけを生成します。独立XiphツールをPATHまたはFLAC_TEST_EXE／METAFLAC_TEST_EXEへ設定してからnpm testを実行します。生成物・設定・実音声はGitへ追加しません。
 
-## 進め方
+実行結果、終了値、設計理由、未検証点は[Phase 2実装ノート](docs/PHASE2-MANUAL-CLI.md)を参照。[仕様](docs/SPEC.md)、[計画・承認記録](docs/PLAN.md)、[Phase 1条件付き採用の条件](docs/PHASE1-CLOSEOUT-RECOMMENDATION.md)も維持します。実機probeは確認済みですが、このコードでの実リッピングはまだ結合検証していません。
 
-最初は **手動起動した CLI で CD 1 枚を FLAC として取り込み、各曲と終了結果を確認する** スパイクから。成功後にメタデータ、転送、状態遷移、自動検知・排出を段階的に追加する。
+将来の目標は、CD識別→タグ・アート→安全なSMB公開→Navidrome再生→排出。後続フェーズは別途承認後に進めます。DRM回避や既存ライブラリの上書きは対象外です。
 
-## 安全上の原則
-
-既存の音楽ファイルを勝手に上書き・削除しない。未完了ファイルを公開先に置かない。処理が失敗したらローカルにデータ・ログを残し、原因を分かる形で報告する。Git に認証情報、実音源、個人環境固有の秘密情報を追加しない。
-
-個人が正当に所有・利用できる音楽 CD のローカル管理を想定。著作権保護技術の回避機能は対象外。

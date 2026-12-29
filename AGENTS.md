@@ -1,6 +1,6 @@
 # Codex implementation guide
 
-This repository is **design-only** at the moment. Read `README.md`, `docs/SPEC.md`, and `docs/PLAN.md` before writing code. The user has chosen **TypeScript / Node.js / PowerShell / Vitest**, not Python.
+Phase 1 was explicitly approved and PR #2 merged on 2026-12-29. Work is authorized on **Phase 2 manual CLI only**; freaccmd 1.1.7 x64 is conditionally selected under SPEC §6.1 policy A. Do not implement later phases without separate approval. Read `README.md`, `docs/SPEC.md`, and `docs/PLAN.md` before writing code. The user has chosen **TypeScript / Node.js / PowerShell / Vitest**, not Python.
 
 ## Goal and constraints
 
@@ -28,11 +28,12 @@ Build a native Windows unattended audio-CD ingestion orchestrator for Dell DW316
 
 - Dell DW316 is USB connected to Windows.
 - The user confirmed that PowerShell's `Get-CimInstance Win32_CDROMDrive` produced expected state and `Shell.Application` `InvokeVerb("Eject")` ejected the disc.
-- No rip engine has yet been proven on this drive. Physical drive detection in Windows does **not** prove Hyper-V/WSL pass-through, AccurateRip, nor unattended FLAC extraction.
+- freaccmd 1.1.7 normal extraction and independent checks were measured on the currently authorized Windows PC/DW316. Conditional adoption preserves uncorrected output, explicit verification offset and unproven disc edges. Actual data CD/problem media, arbitrary partial-write interruption and track-9 player cause remain unverified. See the Phase 1 closeout and PLAN approval record.
 - Navidrome already runs on a Linux VM with `/srv/music` and an SMB-based file-sharing workflow, but the exact Windows share path and permissions for the unattended account must be verified.
 
-## Initial task for Codex
+## Current task for Codex
 
-Research and trial a CLI ripping engine on Windows for one non-protected audio CD using DW316. Record installation/licensing/source, command-line invocation, tracks/FLAC integrity, failure reporting, and cleanup. Only after the user approves the result, scaffold the TypeScript app and Vitest tests for orchestrating that validated command.
+Implement only Phase 2: readable TypeScript strict/Node LTS modules and Vitest tests for a manual local CLI. Keep device identity/TOC, process deadlines/stop, independent FLAC decoding and staging behind adapters. Do not equate exit 0, a valid FLAC or external match with complete audio. All samples/counts/diagnostics/stop state must pass independently. Keep real-media actions scoped to explicitly authorized media; no metadata, auto-eject, watcher, persistence service or SMB publication in this phase.
 
 See `docs/PLAN.md` for phase acceptance criteria and `docs/SPEC.md` for desired behavior.
+

@@ -1,0 +1,88 @@
+# Phase 2：手動CLIの最初の実装
+
+2026-12-29。本人がPR #2のマージ・Phase 1終了・freaccmd条件付き採用・Phase 2開始を明示承認。main `6566669eb42b19d0190d3c6b0ef64a1361c33763`を基点とする。これはPhase 2の最初の小さい実装で、全実機結合の完了や後続フェーズの実装ではない。
+
+## 使う入口
+
+Node 24 LTSとnpmを使用。開発依存はlockfileで固定し、npm lifecycle scriptsを実行せず取得する。独立検査にはPhase 1で確認したXiph flac／metaflacが別途必要で、バイナリは同梱しない。
+
+```powershell
+npm ci --ignore-scripts
+npm run check
+npm run build
+node dist/cli.js --help
+node dist/cli.js devices
+```
+
+`devices`はWindowsの機器情報を読み取るだけ。実行前に通常の権限・対象を確認する。`config.example.json`を`local.config.json`へコピーし、実際のPNPDeviceID・ツールの絶対パス・専用ローカルstagingRoot・本人が許可した盤の独立TOCを入力する。例のTOCは合成テスト用の1秒盤を表すダミーであり、実CDの許可情報ではない。私有の設定・ID・TOCをGitへ追加しない。
+
+```powershell
+# 同定と許可済みTOC一致だけ。抽出なし。
+node dist/cli.js probe --config local.config.json
+
+# このコマンドは実際にCDを読む。許可済み盤の確認後だけ実行する。
+node dist/cli.js rip --config local.config.json
+
+# 既存FLACは変更せず、ログと結果を新しいstaging jobへ保存。
+node dist/cli.js validate --config local.config.json --toc approved-toc.txt --audio-dir C:\MyLocalTrial\audio
+```
+
+実機コマンドはWindows nativeのみ。stagingは固定ローカルボリュームに限定し、UNC・ネットワークドライブ・symlink/junction・既存job/trackの再利用を拒否する。毎回新しいjobと単曲出力先を作り、同じ機器の全jobは同じstagingRootを共有する。ロックはそのroot内で排他するため、異なるrootや別の手動リッパーまで排他できるとはしない。stale lockの自動解除はない。
+
+## 結果と停止
+
+| 終了値 | 意味 |
+|---:|---|
+| 0 | probe/devicesの成功、または全独立条件を満たすvalidated判定 |
+| 1 | 失敗・不完全・期限超過・識別不一致 |
+| 2 | review-required。ローカル検査が通っても外部照合が未実行等 |
+| 3 | 停止要求済み。個別曲が完全でも全盤成功にしない |
+
+**初回sliceにはオンライン外部照合アダプターがない。実際のrip/validateは、ローカル検査が合格しても外部not-runで終了値2になる。** matchedの経路はテストで注入するポートだけ。JSONや任意フラグで実行していない照合を一致へ変更する入口はない。公開機能自体がなく、すべての結果にpublicationImplemented=falseを記録する。
+
+Ctrl+Cの1回目は現在曲の自然終了を待ち、次曲を起動しない。2回目は起動した子プロセスを強制停止する。単曲期限と全体期限は停止要求と別に記録する。音声エンジンはWindowsの別コンソールグループへ隔離し、Ctrl+Cがfreaccmdの削除経路へ直接届くことを避ける設計。unrefはせず、通常はcloseまで待つ。読み取り専用PowerShell照会は、別コンソールでは出力が空になる実測があったため通常のリダイレクト経路を使う。空のJSON出力も成功にしない。
+
+job内のevents.jsonl、request/result、ツール版を識別するhash、元のstdout/stderr、音声・残存tempを保持する。原音声の削除・タグ編集・offset補完はしない。独立デコードPCMはカウントとMD5だけに流し、音声として再生・保存しない。0-byte tempも勝手に消さない。
+
+## 小さいモジュールと設計理由
+
+| モジュール | 責務と理由 |
+|---|---|
+| config / windows / toc | 設定、PNP同定、独立TOCを分離。メディアあり・一覧exit 0だけでは抽出に進めない |
+| process | 引数配列とshell:false、明示期限、起動handleだけの停止、出力と終了状態を保持。exit/close競合で別PIDを名前検索して殺さない |
+| verification | STREAMINFOに加え全PCMの実サンプル数とMD5を独立検査。exit 0や有効FLACでも短い結果を拒否 |
+| assessment | 全対象曲、TOC長、形式、診断、停止状態、外部照合を別条件で判定する純粋関数 |
+| staging | 新規ディレクトリ、排他、空き容量、ログ・inventory保持。エンジンに上書き確認がない前提で出力先を分ける |
+| orchestrator / cli | 単曲を逐次起動し各境界で機器・TOCを再確認。製品の入口とアダプター注入によるテストを分ける |
+
+freaccmd本体とlibdiscidはPhase 1確認済みのhashを固定する。portable一式をjob内へコピーし、専用phase2-manualプロファイルを新規作成するため、元のfreac.xmlは変更しない。アプリは音楽の抽出アルゴリズムを実装しない。
+
+## 実行した検証
+
+- Node 24.14.1、npm 11.11.0、TypeScript 7.1.2、Vitest 5.1.2。型検査・build・4ファイル29テストに合格。npm導入時のauditは0件、install scriptsは実行していない。
+- このセッションの制限付き環境ではWindows PowerShellのスクリプト照会が拒否されたため、DriveInfoを含むCLI入口テストは正規の対象限定承認で実行した。実行ポリシー・恒久設定・Full accessは変更していない。失敗や空出力を成功にする処理はない。
+- 合成非音楽PCM（無音）の44,100／44,094 stereo framesをXiphで有効FLACへ変換し、実際の全デコードで両方が有効と確認。期待TOCの44,100に対して不足側は、exit 0／外部matchedのモックがあっても失敗になる。
+- ビルド済みCLIのvalidate入口を、スペースを含む設定パスと実FLACで確認。正常はreview-required/2、不足はfailed/1。原ファイルhash不変。
+- 実際のNode子プロセスで期限・強制停止・exit後タイマー解放・別PIDへの非干渉を確認。書きかけの非音楽バイナリと完成済みファイル・ログを保持できた。これは実freaccmdの書込み途中FLACの証明ではない。
+- 未挿入／非音声／異なる機器／不明または変化したTOCで、リッパーが起動しないことをモックで確認。境界停止、部分・完成ファイル保持、未知ファイル拒否、外部不一致／未実行も検証。
+- 正規の限定承認で、実CLIのprobe入口から現在の許可済みDW316／元CDを確認し、保存済み11曲TOCと一致、exit 0、extractionAttempted=false。新規音声抽出・排出・CD書込みなし。
+
+```powershell
+$env:FLAC_TEST_EXE='C:\Tools\flac-1.5.0\flac.exe'
+$env:METAFLAC_TEST_EXE='C:\Tools\flac-1.5.0\metaflac.exe'
+npm run check
+npm test
+```
+
+ツールがPATHにある場合は環境変数を省略できる。重要な実FLAC回帰をツール不在で黙ってskipしない。合成fixtureとログは.test-tmp、実機設定はlocal.config.json、jobはstaging配下でGit対象外。テストの生成物はレビュー用に保持する。実CD音声や合成FLACバイナリはコミットしない。
+
+## 未検証点と次の小さい作業
+
+実プロジェクト経由のリッピング、専用プロファイルの配布バイナリ認識、実キー入力によるWindows Ctrl+C隔離、オンラインAR/CTDB照合は未検証／未実装。Phase 1の手動実測を、このコードの実機結合成功に置き換えない。実際のデータCD・困難盤、非ゼロ書込み途中FLAC、9曲目のプレイヤー原因も継承した未検証点。
+
+プロセス停止は直接起動したhandleだけを対象とする。任意の孫プロセスを起動するラッパー、親プロセス強制終了や端末閉鎖、停電時の保全を保証しない。Windowsグループ隔離のため親異常終了時に子が残る可能性も未検証。stale lockがあれば自動で再開・削除せず、プロセスとjobを確認する。これらを常駐化・再起動耐性の実装済み証拠にはしない。
+
+次はこのPRのレビュー後、同じ許可済み盤・新規出力で小さい実機リッピング結合と外部照合アダプターを分けて検証する。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
+
+参考：[Node releases](https://nodejs.org/en/about/previous-releases)、[child_process](https://nodejs.org/api/child_process.html)、[Vitest guide](https://vitest.dev/guide/)、[TypeScript strict](https://www.typescriptlang.org/tsconfig/strict.html)。
+
