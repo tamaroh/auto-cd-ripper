@@ -1,5 +1,7 @@
 # Phase 3：metadata入口とprivate jobの結合
 
+履歴：以下はf0b46dd／318テスト時点の契約。レビュー後の専用rootゲート・clock対策・先行response保存・厳格receipt・private request準備は[次slice](PHASE3-LIVE-LOOKUP-GATES.md)を参照。通常CLIは引き続き封印され、実照会は行っていない。
+
 2026-12-30、DotがPR #4 726860d／288テストをレビューし、本人の継続依頼を伝達。今回の範囲は明示入力・元jobの検証証拠・新規private evidenceを結ぶ小さいslice。実通信・既存実音声・実盤・光学ドライブ・タグ・artworkを使わない。Phase 2品質A、fresh AR/CTDB not-run、総合review-required、公開不可は維持する。
 
 ## 利用入口と入力契約

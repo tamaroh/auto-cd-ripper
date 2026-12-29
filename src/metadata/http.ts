@@ -32,7 +32,7 @@ export function canonical(request:MbRequest):MbRequest {
   return expected;
 }
 export class MetadataIoError extends Error {constructor(message:string,readonly uncertain:boolean){super(message);}}
-function strictJson(bytes:Buffer):unknown {
+export function strictJson(bytes:Buffer):unknown {
   const source=new TextDecoder('utf-8',{fatal:true}).decode(bytes),value:unknown=JSON.parse(source);
   // JSON.parse validates grammar; this nonrecursive scan rejects hidden duplicate keys.
   const stack:({keys:Set<string>;keyExpected:boolean}|null)[]=[];
@@ -79,9 +79,10 @@ export class RateGate {
 }
 const sharedGate=new RateGate();
 export interface MbEvidence {request:MbRequest;sent:boolean;status:number|null;rawBody:Uint8Array}
+export type EvidenceSink=(evidence:MbEvidence)=>Promise<void>;
 export class MbHttp {
   readonly evidence:MbEvidence[]=[];
-  constructor(private readonly transport:MbTransport,private readonly gate=sharedGate){}
+  constructor(private readonly transport:MbTransport,private readonly gate=sharedGate,private readonly evidenceSink?:EvidenceSink){}
   async get(plan:MbRequest,parent?:AbortSignal,timeoutMs=5000):Promise<{status:number;value:unknown}> {
     const request=canonical(plan);
     if(!Number.isInteger(timeoutMs)||timeoutMs<10||timeoutMs>30000)throw new Error('Invalid metadata deadline');
@@ -130,6 +131,8 @@ export class MbHttp {
         this.gate.coolDown(cooldown);
       }
       const value=response.status===200?strictJson(Buffer.concat(pieces)):null;
+      evidence.rawBody=Buffer.concat(pieces);
+      await this.evidenceSink?.(evidence);guard();
       return {status:response.status,value};
     },controller.signal);
     try {

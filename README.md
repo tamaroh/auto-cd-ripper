@@ -8,6 +8,8 @@ PR #4の初回レビュー後、固定MusicBrainz GET専用のNode HTTPS transpo
 
 2026-12-30の次sliceでは、元jobと独立検証jobを明示hashで結び、新規private metadata jobに候補・応答を保存する入口を追加しました。[入力契約・保全・共有lease・制約](docs/PHASE3-METADATA-JOB.md)を参照。通常の`metadata`コマンドは**レビュー待ちで無効**で、入力やネットワークへ触れる前にexit 1を返します。注入fakeを使う同じ入口の30テストを追加し、check/build／318テスト合格。既存実音声・実通信は使用していません。
 
+f0b46ddのレビュー後、固定専用rootのread-only Windows検査、単調時計とlease保持、各responseの先行耐久保存、receiptの完全性・候補再計算、private request準備を追加しました。[実照会前ゲートと具体的な次の条件](docs/PHASE3-LIVE-LOOKUP-GATES.md)を参照。check/build／350テスト合格。新規空テストrootは厳格DACL条件を満たさず**拒否**され、ACLは変更していません。`metadata-prepare`も通常CLIでは無効。実照会はまだ承認・実行していません。
+
 最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
 ## 準備と確認

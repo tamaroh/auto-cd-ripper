@@ -125,6 +125,14 @@ All service ports remain fake in this slice. Normal CLI metadata returns disable
 
 check/build and 318 tests pass locally (30 additional), including new synthetic non-music Phase 2 validation and injected metadata evidence. [Contract and limitations](PHASE3-METADATA-JOB.md) distinguish shared-root/normal-clock assumptions and path/link checks from unproved Windows ACL, arbitrary reparse/race, clock-discontinuity and real-I/O guarantees. These must be reviewed before any actual query/tag test. No Phase 4 or merge approval follows.
 
+### 7.3 Live-lookup safety preparation (review only)
+
+Following f0b46dd review, require a reviewer-configured unique dedicated root and read-only Windows local-NTFS/current-owner/strict DACL/inheritance/plain-ancestor checks before private evidence. Unknown or broad/unsupported ACLs fail closed; nonempty uninitialized roots cannot be adopted. Native inspection of a newly created empty test root returned strict DACL=false and was rejected without changing ACLs. This does not approve a real evidence root.
+
+Recheck inputs after rate waiting and immediately before transport; store each finite response durably before requesting detail; withhold/reject receipt on evidence failure. Verify complete receipt files/hashes/strict JSON and replay candidate resolution, not mere marker existence. Normal lease release waits a monotonic gap, clock discontinuity and long cooldown retain the lease, and no recovery auto-expires it. Cooperating processes still require the same root; arbitrary OS I/O stalls, hostile path/ACL races, power-loss guarantees and IP-wide coordination are outside this claim.
+
+Provide private request preparation from pinned manifests as a tested entrypoint, but keep normal metadata-prepare and metadata CLI disabled before input/network access. check/build and 350 tests pass (32 new); actual lookups, existing real-input reads and tag tests remain unperformed. [Next decision and operating contract](PHASE3-LIVE-LOOKUP-GATES.md) lists actual root/ACL approval, reviewed CLI/SIGINT wiring and explicit minimal real-input/GET permission. Policy A/not-run/review-required/no publication remain unchanged.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.

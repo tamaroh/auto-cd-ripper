@@ -1,8 +1,11 @@
 import {createHash} from 'node:crypto';
-import {copyFile,link,mkdir,readFile,readdir,symlink,writeFile} from 'node:fs/promises';
+import {copyFile,link,mkdir,readFile,readdir,symlink,writeFile,unlink} from 'node:fs/promises';
 import path from 'node:path';
 import {expect,test,vi} from 'vitest';
 import {metadataMain} from '../src/metadata/command.js';
+import {DedicatedRoot} from '../src/metadata/root-policy.js';
+import {readMetadataReceipt} from '../src/metadata/receipt.js';
+import {prepareMetadataMain} from '../src/metadata/prepare.js';
 import {snapshot,sourceNames,validationNames} from '../src/metadata/input.js';
 import {digest,MetadataJob,MusicBrainzLease,directory} from '../src/metadata/private-store.js';
 import {runOfflineAr} from '../src/offline-ar.js';
@@ -49,13 +52,14 @@ async function setup(real=false){
     return ['--request',request,'--request-sha256',digest(await readFile(request)),'--private-root',privateRoot];
   };
   const args=await refresh(),consoleLines:string[]=[],calls:string[]=[];
+  const rootGate=new DedicatedRoot(privateRoot,async()=>({version:1,windows:true,fixedNtfs:true,ownerCurrent:true,privateDacl:true,userFullInheritance:true,ancestorsPlain:true}));
   const port:MbTransport=async p=>{
     calls.push(p.kind);const bytes=Buffer.from(JSON.stringify(p.kind==='exact-discid'?f.lookup:f.release));
     return {status:200,url:p.url,headers:{'content-type':'application/json'},body:(async function*(){yield bytes;})()};
   };
   const jobs=async()=>{try{return (await readdir(path.join(privateRoot,'jobs'))).map(n=>path.join(privateRoot,'jobs',n));}catch{return [];}};
-  return {root,source,validation:validationPath,privateRoot,file,request,args,f,descriptor,refresh,save,jobs,calls,port,consoleLines,
-    run:(override:Partial<Parameters<typeof metadataMain>[1]>={})=>metadataMain(args,{transport:port,output:s=>consoleLines.push(s),...override})};
+  return {root,source,validation:validationPath,privateRoot,file,request,args,f,descriptor,refresh,save,jobs,calls,port,consoleLines,rootGate,
+    run:(override:Partial<Parameters<typeof metadataMain>[1]>={})=>metadataMain(args,{rootGate,transport:port,output:s=>consoleLines.push(s),...override})};
 }
 
 test('real synthetic Phase 2 independent validation binds CLI to a separate private metadata job without source changes',async()=>{
@@ -125,6 +129,7 @@ test('failure writing response evidence keeps partial files and a failure marker
   try{expect(await s.run()).toBe(1);}finally{spy.mockRestore();}
   const job=(await s.jobs())[0]!;expect(await readFile(path.join(job,'response-1.json'),'utf8')).toBe('PARTIAL');
   expect(await readdir(job)).toContain('failure.json');expect(await readdir(job)).not.toContain('candidate.json');
+  expect(s.calls).toEqual(['exact-discid']);expect(await readdir(path.join(s.privateRoot,'control'))).toContain('musicbrainz.lease');
 });
 
 test('unknown fake request closure and abort retain MusicBrainz lease across a new client invocation',async()=>{
@@ -167,8 +172,8 @@ test('output within source/validation and a symlinked private root are rejected'
 test('cooperating clients share a lease and persisted spacing; corrupt rate never permits a send',async()=>{
   const root=await temp(),control=await directory(path.join(root,'control')),first=await MusicBrainzLease.acquire(control);
   await expect(MusicBrainzLease.acquire(control)).rejects.toThrow();
-  const signal=new AbortController().signal;await first.reserve(signal);await first.release();
-  const second=await MusicBrainzLease.acquire(control),at=Date.now();await second.reserve(signal);
+  const signal=new AbortController().signal,at=Date.now();await first.reserve(signal);await first.release();
+  const second=await MusicBrainzLease.acquire(control);await second.reserve(signal);
   expect(Date.now()-at).toBeGreaterThanOrEqual(1000);await second.release();
   await writeFile(path.join(control,'rate.json'),'broken');const third=await MusicBrainzLease.acquire(control);
   await expect(third.reserve(signal)).rejects.toThrow();await third.release();
@@ -181,11 +186,12 @@ test('separate Node process cannot acquire an existing shared MusicBrainz lease'
   expect(r.code).toBe(7);expect(r.stdout+r.stderr).toBe('');await lease.release();
 });
 
-test('service 503 keeps review-required and persists long cooldown across lease release',async()=>{
-  const s=await setup();expect(await s.run({transport:async p=>({status:503,url:p.url,headers:{'retry-after':'60'},body:(async function*(){})()})})).toBe(2);
+test('service 503 persists long cooldown and retains lease for review',async()=>{
+  const s=await setup();expect(await s.run({transport:async p=>({status:503,url:p.url,headers:{'retry-after':'60'},body:(async function*(){})()})})).toBe(1);
   const rate=JSON.parse(await readFile(path.join(s.privateRoot,'control','rate.json'),'utf8'));expect(rate.notBefore).toBeGreaterThan(Date.now()+59000);
   const job=(await s.jobs())[0]!,result=JSON.parse(await readFile(path.join(job,'result.json'),'utf8'));
   expect(result.candidateStatus).toBe('unavailable');expect(result.status).toBe('review-required');
+  expect(await readdir(path.join(s.privateRoot,'control'))).toContain('musicbrainz.lease');
 });
 
 test('ambiguous releases never start a detail request and remain review-required in the private job',async()=>{
@@ -232,4 +238,62 @@ test('input mutation during final evidence write is rechecked before completion 
   });
   try{expect(await s.run()).toBe(1);}finally{spy.mockRestore();}
   const names=await readdir((await s.jobs())[0]!);expect(names).toContain('failure.json');expect(names).not.toContain('completed.json');
+});
+
+test('pinned private request preparation uses the same input contract and never prints its invocation',async()=>{
+  const s=await setup(),lines:string[]=[];
+  const args=['--source-job',s.source,'--validation-job',s.validation,'--private-root',s.privateRoot];
+  expect(await prepareMetadataMain(args,{rootGate:s.rootGate,output:v=>lines.push(v)})).toBe(2);
+  const [name]=await readdir(path.join(s.privateRoot,'requests')),dir=path.join(s.privateRoot,'requests',name!);
+  const invocation=JSON.parse(await readFile(path.join(dir,'invocation.json'),'utf8'));
+  expect(invocation.liveEnabled).toBe(false);expect(lines.join('')).not.toContain(s.root);
+  expect(await metadataMain(invocation.args.slice(1),{rootGate:s.rootGate,transport:s.port,output:v=>lines.push(v)})).toBe(2);
+  expect((await readMetadataReceipt((await s.jobs())[0]!)).status).toBe('resolved');
+});
+
+test('built preparation CLI is sealed before any source/root access',async()=>{
+  const r=await runProcess({executable:process.execPath,args:[path.resolve('dist/cli.js'),'metadata-prepare','--source-job','invented-private'],timeoutMs:5000});
+  expect(r.code).toBe(1);expect(r.stdout).toContain('disabled-pending-review');expect(r.stdout+r.stderr).not.toContain('invented-private');
+});
+
+test('response one is durably saved before detail request enters fake port',async()=>{
+  const s=await setup();let checked=false;
+  expect(await s.run({transport:async(p,signal)=>{
+    if(p.kind==='release-detail'){
+      const job=(await s.jobs())[0]!,r=JSON.parse(await readFile(path.join(job,'response-1.json'),'utf8'));
+      expect(r.sha256).toBe(digest(Buffer.from(r.bodyBase64,'base64')));checked=true;
+    }
+    return s.port(p,signal);
+  }})).toBe(2);expect(checked).toBe(true);
+});
+
+test('input mutation during persisted rate wait is rejected immediately before send',async()=>{
+  const s=await setup();await s.rootGate.verify(s.privateRoot,new AbortController().signal);
+  await directory(path.join(s.privateRoot,'control'));await writeFile(path.join(s.privateRoot,'control','rate.json'),JSON.stringify({notBefore:Date.now()+500}));
+  const mutation=new Promise<void>((resolve,reject)=>setTimeout(()=>{writeFile(s.file,Buffer.alloc(65)).then(()=>resolve(),reject);},200));
+  expect(await s.run()).toBe(1);await mutation;expect(s.calls).toEqual([]);
+});
+
+test('clock jump after fake response retains lease instead of shortening spacing',async()=>{
+  const s=await setup();let spy:ReturnType<typeof vi.spyOn>|undefined;
+  try{expect(await s.run({transport:async(p,signal)=>{
+    const r=await s.port(p,signal),now=Date.now();spy=vi.spyOn(Date,'now').mockReturnValue(now+10000);return r;
+  }})).toBe(1);}finally{spy?.mockRestore();}
+  expect(s.calls).toHaveLength(1);expect(await readdir(path.join(s.privateRoot,'control'))).toContain('musicbrainz.lease');
+});
+
+test.each(['missing-response','truncated-receipt','truncated-response','missing-intent','failure','recovery','incomplete-list','candidate-resealed'])('receipt rejects %s even without trusting existence alone',async kind=>{
+  const s=await setup();expect(await s.run()).toBe(2);const job=(await s.jobs())[0]!;
+  if(kind==='missing-response')await unlink(path.join(job,'response-1.json'));
+  if(kind==='missing-intent')await unlink(path.join(job,'intent-2.json'));
+  if(kind==='truncated-receipt')await writeFile(path.join(job,'completed.json'),'{');
+  if(kind==='truncated-response')await writeFile(path.join(job,'response-1.json'),'{');
+  if(kind==='failure'||kind==='recovery')await writeFile(path.join(job,kind==='failure'?'failure.json':'recovery-required.json'),'{}');
+  if(kind==='incomplete-list'){const r=JSON.parse(await readFile(path.join(job,'completed.json'),'utf8'));r.files.pop();await s.save(job,'completed.json',r);}
+  if(kind==='candidate-resealed'){
+    const c=JSON.parse(await readFile(path.join(job,'candidate.json'),'utf8'));c.resolution.selected.title='invented different album';await s.save(job,'candidate.json',c);
+    const r=JSON.parse(await readFile(path.join(job,'completed.json'),'utf8')),b=await readFile(path.join(job,'candidate.json'));
+    Object.assign(r.files.find((f:{name:string})=>f.name==='candidate.json'),{sha256:digest(b),bytes:b.length});await s.save(job,'completed.json',r);
+  }
+  await expect(readMetadataReceipt(job)).rejects.toThrow();
 });

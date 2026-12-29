@@ -1,12 +1,15 @@
 import path from 'node:path';
 import {MusicBrainzCandidates} from './client.js';
-import {RateGate,canonical,type MbTransport} from './http.js';
+import {RateGate,canonical,type MbTransport,type MbEvidence} from './http.js';
 import {bindInput,assertUnchanged,isHash,type MetadataInput} from './input.js';
-import {MetadataJob,MusicBrainzLease,directory,plain,writeNew} from './private-store.js';
+import {MetadataJob,MusicBrainzLease,directory,plain,writeNew,digest} from './private-store.js';
+import type {DedicatedRoot} from './root-policy.js';
+import {sealMetadataReceipt,readMetadataReceipt} from './receipt.js';
 
 export interface MetadataCommandPorts {
   /** Test/review injection only. Production CLI never supplies a transport in this slice. */
   transport?: MbTransport;
+  rootGate?: DedicatedRoot;
   output?: (line:string)=>void;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -28,7 +31,7 @@ function nested(a:string,b:string):boolean {
 export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):Promise<number>{
   const output=ports.output??(line=>process.stdout.write(line+'\n'));
   const summary=(status:string)=>output(JSON.stringify({kind:'metadata',status,external:'not-run',ctdb:'not-run',publicationImplemented:false}));
-  if(!ports.transport){summary('disabled-pending-review');return 1;}
+  if(!ports.transport||!ports.rootGate){summary('disabled-pending-review');return 1;}
   const timeout=ports.timeoutMs??120000;
   if(!Number.isInteger(timeout)||timeout<10||timeout>120000){summary('failed');return 1;}
   const controller=new AbortController(),abort=()=>controller.abort('cancel');
@@ -42,20 +45,30 @@ export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):
     const input=await bindInput(request.file,request.pin,signal),root=path.resolve(request.root);
     completionInput=input;
     if(!path.isAbsolute(request.root)||[input.source,input.validation].some(p=>nested(p,root)||nested(root,p)))throw new Error('Separate private root required');
-    await directory(root);await plain(root);signal.throwIfAborted();
+    const rootProof=await ports.rootGate.verify(root,signal);await plain(root);signal.throwIfAborted();
     job=await MetadataJob.create(await directory(path.join(root,'jobs')));
+    await job.save('root-policy.json',rootProof);
     await job.save('request.json',{requestFile:request.file,requestSHA256:request.pin,source:input.source,validation:input.validation,
       toc:input.identity.toc,storageReadOffsetSamples:0,external:'not-run',ctdb:'not-run',publicationImplemented:false});
     lease=await MusicBrainzLease.acquire(await directory(path.join(root,'control')));
     await directory(path.join(root,'claims'));
     await writeNew(path.join(root,'claims',input.claim+'.json'),{jobDirectory:job.directory});
     await job.save('before.json',input.files);signal.throwIfAborted();
-    let sequence=0;
+    let sequence=0,saving=false,evidenceFailed=false;
+    const persisted=new Set<number>();
+    const saveResponse=async(e:MbEvidence,index:number)=>{
+      await ports.rootGate!.verify(root,new AbortController().signal);
+      await job!.save(`response-${index}.json`,{request:e.request,sent:e.sent,status:e.status,
+        bodyBase64:Buffer.from(e.rawBody).toString('base64'),bytes:e.rawBody.length,sha256:digest(e.rawBody)});
+      persisted.add(index);
+    };
     const port:MbTransport=async(plan,requestSignal)=>{
       const fixed=canonical(plan);
       await job!.save(`intent-${++sequence}.json`,{request:fixed,at:new Date().toISOString()});
       await assertUnchanged(input,requestSignal);
       await lease!.reserve(requestSignal);
+      await ports.rootGate!.verify(root,requestSignal);
+      await assertUnchanged(input,requestSignal); // rate waiting must not make the earlier proof stale.
       requestSignal.throwIfAborted();
       const response=await ports.transport!(fixed,requestSignal);
       let notBefore=Date.now()+1100;
@@ -73,11 +86,13 @@ export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):
       await lease!.cooldown(notBefore);
       return response;
     };
-    const result=await new MusicBrainzCandidates(port,new RateGate()).lookup(input.identity.toc,signal,5000);
-    retain=result.ioUncertain;
+    const result=await new MusicBrainzCandidates(port,new RateGate(),async e=>{
+      saving=true;
+      try{await saveResponse(e,sequence);}catch(error){evidenceFailed=true;throw error;}finally{saving=false;}
+    }).lookup(input.identity.toc,signal,5000);
+    retain=result.ioUncertain||saving||evidenceFailed;
     for(let i=0;i<result.evidence.length;i++){
-      const e=result.evidence[i]!;
-      await job.save(`response-${i+1}.json`,{request:e.request,sent:e.sent,status:e.status,bodyBase64:Buffer.from(e.rawBody).toString('base64')});
+      if(!persisted.has(i+1)&&!saving)await saveResponse(result.evidence[i]!,i+1);
     }
     // Independent input/manifest hashes must still agree after all network/evidence awaits.
     await assertUnchanged(input,signal);await job.save('after.json',input.files);signal.throwIfAborted();
@@ -105,7 +120,8 @@ export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):
   if(status==='review-required'&&!retain&&job){
     try{
       signal.throwIfAborted();await assertUnchanged(completionInput!,signal);
-      await job.save('completed.json',{status:'review-required',sourceUnchanged:true,publicationImplemented:false});signal.throwIfAborted();
+      await job.save('completed.json',await sealMetadataReceipt(job.directory));signal.throwIfAborted();
+      await readMetadataReceipt(job.directory);signal.throwIfAborted();
     }catch{
       status=signal.aborted&&signal.reason==='cancel'?'stopped':'failed';
       try{await job.save('failure.json',{status,candidateAccepted:false});}catch{status='failed';}

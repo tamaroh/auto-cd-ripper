@@ -42,7 +42,15 @@ export class MetadataJob {
 
 /** All cooperating processes must share this root. Crash/unknown closure never expires a lease. */
 export class MusicBrainzLease {
+  private readonly wallStart=Date.now();
+  private readonly monoStart=performance.now();
+  private releaseAfter=0;
   private constructor(private readonly root: string,private readonly token: string) {}
+  private clock():number{
+    const wall=Date.now();
+    if(Math.abs((wall-this.wallStart)-(performance.now()-this.monoStart))>250)throw new Error('Clock discontinuity: retain lease');
+    return wall;
+  }
   static async acquire(root: string): Promise<MusicBrainzLease> {
     await directory(root);
     const token = randomUUID();
@@ -50,8 +58,15 @@ export class MusicBrainzLease {
     return new MusicBrainzLease(root,token);
   }
   async release(): Promise<void> {
+    this.clock();
+    if(this.releaseAfter-performance.now()>1500)throw new Error('Long cooldown: retain lease for review');
+    while(performance.now()<this.releaseAfter){
+      await new Promise(resolve=>setTimeout(resolve,Math.min(100,this.releaseAfter-performance.now())));this.clock();
+    }
     const file = await plain(path.join(this.root,'musicbrainz.lease'));
+    if((await lstat(file)).size>256)throw new Error('Invalid lease');
     if (JSON.parse(await readFile(file,'utf8')).token !== this.token) throw new Error('Lease ownership changed');
+    this.clock();
     await unlink(file);
   }
   async reserve(signal: AbortSignal): Promise<void> {
@@ -64,24 +79,26 @@ export class MusicBrainzLease {
       next = (value as {notBefore:number}).notBefore;
       if (!Number.isSafeInteger(next) || next < 0) throw new Error('Invalid rate record');
     } catch(e) {if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;}
-    while (Date.now() < next) {
+    while (this.clock() < next || performance.now()<this.releaseAfter) {
       signal.throwIfAborted();
       await new Promise<void>((resolve,reject)=>{
         const cancel = () => {clearTimeout(timer);signal.removeEventListener('abort',cancel);reject(new Error('Rate wait stopped'));};
-        const timer = setTimeout(()=>{signal.removeEventListener('abort',cancel);resolve();},Math.min(100,next-Date.now()));
+        const timer = setTimeout(()=>{signal.removeEventListener('abort',cancel);resolve();},Math.max(1,Math.min(100,Math.max(next-this.clock(),this.releaseAfter-performance.now()))));
         signal.addEventListener('abort',cancel,{once:true});
       });
     }
     signal.throwIfAborted();
-    await this.cooldown(Date.now()+1100);
+    await this.cooldown(this.clock()+1100);
     signal.throwIfAborted();
   }
   async cooldown(notBefore: number): Promise<void> {
+    const monoBound=performance.now()+Math.max(1100,notBefore-this.clock());
     await plain(this.root);
     if (!Number.isSafeInteger(notBefore) || notBefore < 0) throw new Error('Invalid cooldown');
     const temporary = path.join(this.root,`rate-${randomUUID()}.json`), rate = path.join(this.root,'rate.json');
     await writeNew(temporary,{notBefore});
     try {await plain(rate);} catch(e) {if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;}
     await rename(temporary,rate); // Exclusive lease; interrupted temp remains as private evidence.
+    this.clock();this.releaseAfter=Math.max(this.releaseAfter,monoBound);
   }
 }
