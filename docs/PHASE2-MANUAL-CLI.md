@@ -25,6 +25,9 @@ node dist/cli.js rip --config local.config.json
 
 # 既存FLACは変更せず、ログと結果を新しいstaging jobへ保存。
 node dist/cli.js validate --config local.config.json --toc approved-toc.txt --audio-dir C:\MyLocalTrial\audio
+
+# 既存の完了jobを独立検査し、AR v2数値だけ計算。DB通信・PCM出力なし。
+node dist/cli.js offline-ar --config local.config.json --input-job C:\MyLocalTrial\completed-job --offset 6
 ```
 
 実機コマンドはWindows nativeのみ。stagingは固定ローカルボリュームに限定し、UNC・ネットワークドライブ・symlink/junction・既存job/trackの再利用を拒否する。毎回新しいjobと単曲出力先を作り、同じ機器の全jobは同じstagingRootを共有する。ロックはそのroot内で排他するため、異なるrootや別の手動リッパーまで排他できるとはしない。stale lockの自動解除はない。
@@ -91,6 +94,6 @@ npm test
 
 プロセス停止は直接起動したhandleだけを対象とする。任意の孫プロセスを起動するラッパー、親プロセス強制終了や端末閉鎖、停電時の保全を保証しない。Windowsグループ隔離のため親異常終了時に子が残る可能性も未検証。stale lockがあれば自動で再開・削除せず、プロセスとjobを確認する。これらを常駐化・再起動耐性の実装済み証拠にはしない。
 
-実機結合のレビュー後、公式ARCUEはCTDB repairデータ取得分岐と仮想paddingのため実行前に停止した。[停止理由](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)は維持。その後Dotの承認で[オフラインAR v2最小実装](PHASE2-AR-V2-OFFLINE.md)だけを追加し、check/build/9ファイル133テストに合格した。実HTTP transport、実FLAC接続、CLI照会は未提供で、外部not-runは変えていない。第三者アクセス合意・HTTPS・CTDB限定取得・AR単独の総合判定はレビュー待ち。今回はここで停止する。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
+公式ARCUEの[停止理由](PHASE2-EXTERNAL-VERIFICATION-BLOCKER.md)は維持。Dotの承認後に[オフライン算式](PHASE2-AR-V2-OFFLINE.md)を[既存FLACの独立検査へ接続](PHASE2-OFFLINE-FLAC-RESULTS.md)し、offline-ar CLIを追加した。check/build/10ファイル155テスト合格。同じ許可済み11曲の1回の計算と歴史的v2記録との一致を確認したが、実HTTP clientは提供せず外部not-runを維持する。第三者アクセス合意・HTTPS・CTDB限定取得・AR単独の総合判定はレビュー待ち。Phase 3、タグ、排出、常駐化、SMB、恒久変更、無断マージは含めない。
 
 参考：[Node releases](https://nodejs.org/en/about/previous-releases)、[child_process](https://nodejs.org/api/child_process.html)、[Vitest guide](https://vitest.dev/guide/)、[TypeScript strict](https://www.typescriptlang.org/tsconfig/strict.html)。

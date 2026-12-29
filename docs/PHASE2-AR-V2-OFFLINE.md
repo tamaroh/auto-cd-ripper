@@ -1,5 +1,7 @@
 # Phase 2：AR v2のオフライン最小実装
 
+以下は7a05fc3の数値/API prototypeの記録。その後、[既存FLACとのオフライン結合](PHASE2-OFFLINE-FLAC-RESULTS.md)を承認範囲で追加した。実通信・総合matchedへの変更は行っていない。
+
 2026-12-29。Dotが8c4b372のARCUE停止判断をレビューし、代替API案の最小実装・合成PCM／架空応答のテストまで承認。**実在盤の検証と実DB通信は今回行わない。** 既存ARCUE、実11曲、実盤ID、生ログは開かず、再rip・実媒体操作もしていない。
 
 計算・リクエスト記述・応答判定を分離した内部APIを追加した。実HTTP transport、実FLAC→計算器の接続、CLIオプションは提供しない。製品の外部判定はnot-run／review-requiredのまま。ARだけで総合matchedへ移す判断はDotの別レビュー待ち。

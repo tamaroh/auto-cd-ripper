@@ -15,6 +15,7 @@ export interface AudioCheck {
   track: number; decodeOk: boolean; sampleRate: number; bits: number; channels: number;
   declaredSamples: number; decodedSamples: number; md5Matches: boolean; sha256: string;
   errors: string[];
+  pcmMD5?: string; streamInfoMD5?: string;
 }
 export interface TrackRun { track: number; process: ProcessResult; audio: AudioCheck | null }
 export interface ExternalCheck {

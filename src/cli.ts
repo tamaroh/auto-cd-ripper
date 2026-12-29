@@ -10,12 +10,15 @@ import { JobStore, acquireLock, finalizeLease, type DeviceLease } from './stagin
 import { parseToc, sameToc } from './toc.js';
 import { verifyFlac } from './verification.js';
 import { parseDevices, readWindowsState } from './windows.js';
+import { runOfflineAr } from './offline-ar.js';
 const help = `auto-cd-ripper (Phase 2 manual CLI)
   devices                         read-only Windows device identities
   probe --config FILE             pin device and compare the approved TOC; no extraction
   rip --config FILE               all approved tracks to a NEW local job; no publication
   validate --config FILE --toc FILE --audio-dir DIR
                                   read-only FLAC/TOC checks; logs in a NEW staging job
+  offline-ar --config FILE --input-job DIR --offset SAMPLES
+                                  existing job FLAC to offline numbers only; no DB query
 
 First Ctrl+C requests stop after the current track; second forces only the owned process.
 Exit: 0 validated/probe, 1 failed, 2 review-required (external check not run), 3 stopped.
@@ -26,7 +29,7 @@ function options(args: string[]): Map<string, string> {
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i], value = args[i + 1];
     if (!key?.startsWith('--') || !value || value.startsWith('--') || result.has(key)) throw new Error('Invalid/duplicate CLI option');
-    if (!['--config', '--toc', '--audio-dir'].includes(key)) throw new Error('Unknown CLI option: ' + key);
+    if (!['--config', '--toc', '--audio-dir', '--input-job', '--offset'].includes(key)) throw new Error('Unknown CLI option: ' + key);
     result.set(key, value);
   }
   return result;
@@ -45,18 +48,29 @@ async function main(args: string[]): Promise<number> {
     process.stdout.write(JSON.stringify(parseDevices(await readWindowsState(executable, 'Devices')), null, 2) + '\n');
     return 0;
   }
-  if (!['probe', 'rip', 'validate'].includes(command)) throw new Error('Unknown command; use --help');
+  if (!['probe', 'rip', 'validate', 'offline-ar'].includes(command)) throw new Error('Unknown command; use --help');
   const flags = options(rest), configFile = flags.get('--config');
   if (!configFile) throw new Error('--config is required');
-  if (command !== 'validate' && flags.size !== 1) throw new Error('probe/rip only accept --config');
+  if (['probe','rip'].includes(command) && flags.size !== 1) throw new Error('probe/rip only accept --config');
   const config = await readConfig(configFile);
   // Volume check reads DriveInfo only. validate never queries optical devices.
   await checkLocalVolume(config);
   const job = await JobStore.create(config.stagingRoot);
   process.stdout.write(JSON.stringify({ jobDirectory: job.directory }) + '\n');
-  process.on('SIGINT', interrupt);
+  const interruptHandler = command === 'offline-ar' ? () => stop.force('cancel') : interrupt;
+  process.on('SIGINT', interruptHandler);
   let lease: DeviceLease | undefined;
   try {
+    if (command === 'offline-ar') {
+      const input = flags.get('--input-job'), rawOffset = flags.get('--offset');
+      if (!input || !rawOffset || !/^-?(0|[1-9]\d*)$/.test(rawOffset) || flags.size !== 3)
+        throw new Error('offline-ar requires --config, --input-job and explicit integer --offset');
+      const result = await runOfflineAr(config,input,Number(rawOffset),job,stop);
+      // Actual CRCs/PCM hashes/IDs remain only in the private job result, not console output.
+      process.stdout.write(JSON.stringify({ kind:result.kind,status:result.status,calculationValid:result.calculationValid,
+        tracks:result.audio.length,external:'not-run',ctdb:result.ctdb,publicationImplemented:false })+'\n');
+      return result.status === 'failed' ? 1 : result.status === 'stopped' ? 3 : 2;
+    }
     if (command === 'validate') {
       const tocFile = flags.get('--toc'), audioDirectory = flags.get('--audio-dir');
       if (!tocFile || !audioDirectory || flags.size !== 3) throw new Error('validate requires --config, --toc and --audio-dir');
@@ -98,7 +112,7 @@ async function main(args: string[]): Promise<number> {
     await job.record('cli-error', { message: String(e) });
     await job.save('failure.json', { status: 'failed', message: String(e), publicationImplemented: false });
     throw e;
-  } finally { process.off('SIGINT', interrupt); await finalizeLease(lease, job); }
+  } finally { process.off('SIGINT', interruptHandler); if (command !== 'offline-ar') await finalizeLease(lease, job); }
 }
 main(process.argv.slice(2)).then(code => { process.exitCode = code; }).catch(e => {
   process.stderr.write(String(e) + '\n'); process.exitCode = 1;
