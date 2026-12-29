@@ -94,6 +94,12 @@
       "sha256": "a5235ebfb7abe2ed648d2209b594f8f16c482647858560e467367133a81c1cf0"
     },
     {
+      "path": "Ogg.dll",
+      "bytes": 50688,
+      "sha256": "885ee368298c4fb4052bf13e115491a5e942d8fb6376a9a98308ae3ceba6d86c",
+      "sourcePath": "codecs/Ogg.dll"
+    },
+    {
       "path": "Readme",
       "bytes": 32383,
       "sha256": "f7349ed3028b07d75dc45fb7d45585873d5c13819292c9d9fbd9ba5cf0768198"

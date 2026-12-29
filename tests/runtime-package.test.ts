@@ -42,10 +42,23 @@ test.each(['escape', 'duplicate'])('unsafe %s manifest is rejected without a rec
   await expect(copyPinnedRuntime(s.source, s.destination, '<test-profile/>', s.manifest)).rejects.toThrow('manifest entry');
   await expect(access(s.destination)).rejects.toThrow();
 });
-test('production manifest identifies the reviewed 20-file subset and excludes media/GUI', async () => {
+test('production manifest identifies the 21-file subset and the explicit identical Ogg alias', async () => {
   const manifest = await loadRuntimeManifest();
-  expect(manifest.files).toHaveLength(20);
+  expect(manifest.files).toHaveLength(21);
   expect(manifest.files.some(f => /\.(flac|wav|mp3|jpg|png)$/i.test(f.path))).toBe(false);
   expect(manifest.files.some(f => f.path === 'freac.exe')).toBe(false);
   expect(manifest.files.some(f => f.path === 'codecs/FLAC.dll')).toBe(true);
+  const alias = manifest.files.find(f => f.path === 'Ogg.dll')!;
+  expect(alias.sourcePath).toBe('codecs/Ogg.dll');
+  expect(alias.sha256).toBe(manifest.files.find(f => f.path === 'codecs/Ogg.dll')!.sha256);
+});
+test('only the fixed Ogg source alias is allowed and both copies verify against identical bytes', async () => {
+  const s = await sourceFixture(), data = 'SYNTHETIC OGG DLL';
+  await writeFile(path.join(s.source, 'codecs/Ogg.dll'), data);
+  const entry = { path: 'codecs/Ogg.dll', bytes: Buffer.byteLength(data), sha256: createHash('sha256').update(data).digest('hex') };
+  s.manifest.files.push(entry, { ...entry, path: 'Ogg.dll', sourcePath: 'codecs/Ogg.dll' });
+  await copyPinnedRuntime(s.source, s.destination, '<test-profile/>', s.manifest);
+  expect(await readFile(path.join(s.destination, 'Ogg.dll'))).toEqual(await readFile(path.join(s.destination, 'codecs/Ogg.dll')));
+  const bad = await sourceFixture(); bad.manifest.files[0]!.sourcePath = '../private-note.txt';
+  await expect(copyPinnedRuntime(bad.source, bad.destination, '<test-profile/>', bad.manifest)).rejects.toThrow('source alias');
 });

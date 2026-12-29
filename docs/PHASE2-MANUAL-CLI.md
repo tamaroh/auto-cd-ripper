@@ -59,22 +59,22 @@ job内のevents.jsonl、request/result、ツール版を識別するhash、元�
 | staging | 新規ディレクトリ、排他、空き容量、ログ・inventory保持。エンジンに上書き確認がない前提で出力先を分ける |
 | orchestrator / cli | 単曲を逐次起動し各境界で機器・TOCを再確認。製品の入口とアダプター注入によるテストを分ける |
 
-freaccmd本体とlibdiscidはPhase 1確認済みのhashを固定する。portableの再帰コピーは行わない。resources/freac-1.1.7-x64-runtime.jsonに列挙した20ファイル（CLIと同梱core/CDRip/FLAC等DLL、COPYING、Readme）だけをjob内へコピーし、専用phase2-manualプロファイルを新規作成する。GUI・外部command encoder・通知音源・任意の私有ファイル・元のfreac.xmlはコピーしない。コピー元とコピー後の全20ファイルをsize/SHA-256で確認し、実行先の未知ファイル・DLL変更・profile変更も起動前に拒否する。アプリは音楽の抽出アルゴリズムを実装しない。
+freaccmd本体とlibdiscidはPhase 1確認済みのhashを固定する。portableの再帰コピーは行わない。resources/freac-1.1.7-x64-runtime.jsonに列挙した21ファイル（CLIと同梱core/CDRip/FLAC等DLL、COPYING、Readme）だけをjob内へコピーし、専用phase2-manualプロファイルを新規作成する。GUI・外部command encoder・通知音源・任意の私有ファイル・元のfreac.xmlはコピーしない。コピー元とコピー後の全21ファイルをsize/SHA-256で確認し、実行先の未知ファイル・DLL変更・profile変更も起動前に拒否する。アプリは音楽の抽出アルゴリズムを実装しない。
 
-manifestはscripts/Build-FreacManifest.ps1で、Phase 1記録済みZIP SHA-256 `EF45665AAE6C1C0EB4C0ECD8ECC6BED24F02F3CDDF6CFD72D8E5C9BC858BF110`の明示entryから生成した。20ファイルのhashとscopeをコードレビュー可能にし、runtimeのZIP展開やsource全体の走査はしない。これは公式配布先から取得した当時の記録物との同一性で、メーカー公開チェックサムやOS由来DLLまで独立認証したという主張ではない。バイナリはリポジトリに含めない。
+manifestはscripts/Build-FreacManifest.ps1で、Phase 1記録済みZIP SHA-256 `EF45665AAE6C1C0EB4C0ECD8ECC6BED24F02F3CDDF6CFD72D8E5C9BC858BF110`の明示entryから生成した。21配置先のhashとscopeをコードレビュー可能にし、runtimeのZIP展開やsource全体の走査はしない。追加したrootのOgg.dllだけはsourcePath=codecs/Ogg.dllを持ち、同じ公式entryの同一バイト列を配置する。任意のsourcePathは拒否する。初回20ファイル版の非抽出preflightではFLAC encoderが未対応と出た。PE importでFLAC.dllのOgg.dll依存を確認し、21ファイル版の実ヘルプでFLAC 1.4.2認識まで確認した。PATH・OS設定は変更していない。これは公式配布先から取得した当時の記録物との同一性で、メーカー公開チェックサムやOS由来DLLまで独立認証したという主張ではない。バイナリはリポジトリに含めない。
 
 ## 実行した検証
 
-- Node 24.14.1、npm 11.11.0、TypeScript 7.1.2、Vitest 5.1.2。レビュー修正後、型検査・build・6ファイル60テストに合格。npm導入時のauditは0件、install scriptsは実行していない。
+- Node 24.14.1、npm 11.11.0、TypeScript 7.1.2、Vitest 5.1.2。レビュー修正とruntime配置修正後、型検査・build・6ファイル61テストに合格。npm導入時のauditは0件、install scriptsは実行していない。
 - このセッションの制限付き環境ではWindows PowerShellのスクリプト照会が拒否されたため、DriveInfoを含むCLI入口テストは正規の対象限定承認で実行した。実行ポリシー・恒久設定・Full accessは変更していない。失敗や空出力を成功にする処理はない。
 - 合成非音楽PCM（無音）の44,100／44,094 stereo framesをXiphで有効FLACへ変換し、実際の全デコードで両方が有効と確認。期待TOCの44,100に対して不足側は、exit 0／外部matchedのモックがあっても失敗になる。
 - ビルド済みCLIのvalidate入口を、スペースを含む設定パスと実FLACで確認。正常はreview-required/2、不足はfailed/1。原ファイルhash不変。
 - 実際のNode子プロセスで期限・強制停止・exit後タイマー解放・別PIDへの非干渉を確認。書きかけの非音楽バイナリと完成済みファイル・ログを保持できた。これは実freaccmdの書込み途中FLACの証明ではない。
 - 未挿入／非音声／異なる機器／不明または変化したTOCで、リッパーが起動しないことをモックで確認。境界停止、部分・完成ファイル保持、未知ファイル拒否、外部不一致／未実行も検証。
-- 初回a42ad9e時点では正規の限定承認で実CLI probeが許可済みDW316／元11曲TOCと一致、exit 0、抽出なしだった。今回の安全修正後は実機再照会やripを実施しておらず、従来のprobeを修正後実機成功とは扱わない。
+- 安全修正55a7e07後の正規限定承認による実CLI probeが許可済みDW316／元11曲TOCと一致、exit 0、抽出なし。21ファイル版の非抽出preflightでprofile・単一機器対応・FLAC help・前後TOC・runtime全hashも合格。全曲結合結果は[実機結合記録](PHASE2-INTEGRATION-RESULTS.md)を参照。
 - 列挙path変更、同型別PNP、文字変更、複数機器、TOC変化、途中の機器変化で実rip runnerへ進まない回帰を追加。遅いtrackDirectory／recordとnative準備中の境界停止、最後の同期beforeSpawn gateを確認。
 - 実際の自己終了する非音楽Node子で、root終了後に別PIDが継承pipeを保持するケースと、その間の全体期限を検証。別PIDを停止せず失敗を返し、lock保持を確認。kill false／例外も終了不明として保持し、自然終了後も自動でlockを解除しないことを確認。
-- 合成パッケージでsource/copyのEXE・DLL変更、未知DLL、profile変更、path逸脱、重複を拒否し、私有ファイルをコピーしないことを検証。記録済み実パッケージからも20ファイルをコピーし全hash一致を確認したが、コピーを実行してのモジュール読込やripはまだ検証していない。
+- 合成パッケージでsource/copyのEXE・DLL変更、未知DLL、profile変更、path逸脱、重複、任意source aliasを拒否し、私有ファイルをコピーしないことを検証。公式Ogg aliasの同一hashとコピーを回帰に追加。実パッケージのモジュール認識は上記preflightで確認した。
 
 ```powershell
 $env:FLAC_TEST_EXE='C:\Tools\flac-1.5.0\flac.exe'
@@ -87,10 +87,10 @@ npm test
 
 ## 未検証点と次の小さい作業
 
-実プロジェクト経由のリッピング、専用プロファイルの配布バイナリ認識、実キー入力によるWindows Ctrl+C隔離、オンラインAR/CTDB照合は未検証／未実装。Phase 1の手動実測を、このコードの実機結合成功に置き換えない。実際のデータCD・困難盤、非ゼロ書込み途中FLAC、9曲目のプレイヤー原因も継承した未検証点。
+実プロジェクト経由の1回の全曲リッピングと専用プロファイル／最小runtime認識は、[実機結合記録](PHASE2-INTEGRATION-RESULTS.md)で確認した。全11曲のローカル検査とPhase 1出力とのPCM／ファイルhash一致、既存23ファイル不変、未照合review-requiredを確認。ripのnative終了値自体は保存し損ねたため、shellの非ゼロ変換と区別して記録した。実キー入力によるWindows Ctrl+C隔離、オンラインAR/CTDB照合は未検証／未実装。実際のデータCD・困難盤、非ゼロ書込み途中FLAC、9曲目のプレイヤー原因も継承した未検証点。
 
 プロセス停止は直接起動したhandleだけを対象とする。任意の孫プロセスを起動するラッパー、親プロセス強制終了や端末閉鎖、停電時の保全を保証しない。Windowsグループ隔離のため親異常終了時に子が残る可能性も未検証。stale lockがあれば自動で再開・削除せず、プロセスとjobを確認する。これらを常駐化・再起動耐性の実装済み証拠にはしない。
 
-次はこのPRのレビュー後、同じ許可済み盤・新規出力で小さい実機リッピング結合と外部照合アダプターを分けて検証する。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
+今回の実機結合をPRへ記録して停止し、レビューを待つ。オンライン照合アダプターは次のsliceとして分け、まだ進めない。Phase 3、メタデータ、自動排出、常駐化、SMB公開、恒久設定変更、無断マージは含めない。
 
 参考：[Node releases](https://nodejs.org/en/about/previous-releases)、[child_process](https://nodejs.org/api/child_process.html)、[Vitest guide](https://vitest.dev/guide/)、[TypeScript strict](https://www.typescriptlang.org/tsconfig/strict.html)。

@@ -5,13 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { assertPlainLocalPath } from './staging.js';
 import { hashFile } from './verification.js';
 
-export interface RuntimeFile { path: string; bytes: number; sha256: string }
+export interface RuntimeFile { path: string; bytes: number; sha256: string; sourcePath?: string }
 export interface RuntimeManifest { version: number; sourceUrl: string; archiveSHA256: string; files: RuntimeFile[] }
 const archiveHash = 'ef45665aae6c1c0eb4c0ecd8ecc6bed24f02f3cddf6cfd72d8e5c9bc858bf110';
 export async function loadRuntimeManifest(): Promise<RuntimeManifest> {
   const file = fileURLToPath(new URL('../resources/freac-1.1.7-x64-runtime.json', import.meta.url));
   const manifest = JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, '')) as RuntimeManifest;
-  if (manifest.archiveSHA256 !== archiveHash || manifest.files?.length !== 20 ||
+  if (manifest.archiveSHA256 !== archiveHash || manifest.files?.length !== 21 ||
       manifest.files.find(f => f.path === 'freaccmd.exe')?.sha256 !== '42cb5d046d743385fed6040ae4f0de05a0a655437a342541202283f356990a3c')
     throw new Error('Unrecognized portable archive/runtime identity');
   validateManifest(manifest);
@@ -24,6 +24,8 @@ function validateManifest(manifest: RuntimeManifest): void {
     if (!/^[A-Za-z0-9_.+-]+(?:\/[A-Za-z0-9_.+-]+)*$/.test(file.path) || file.path.split('/').some(p => p === '..' || p === '.') ||
         seen.has(file.path.toLowerCase()) || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || !/^[a-f0-9]{64}$/.test(file.sha256))
       throw new Error('Unsafe or duplicate runtime manifest entry');
+    if (file.sourcePath !== undefined && !(file.path === 'Ogg.dll' && file.sourcePath === 'codecs/Ogg.dll'))
+      throw new Error('Unrecognized runtime source alias');
     seen.add(file.path.toLowerCase());
   }
 }
@@ -41,11 +43,12 @@ export async function copyPinnedRuntime(source: string, destination: string, pro
   await assertPlainLocalPath(source); await assertPlainLocalPath(destination);
   await mkdir(destination); // No merge with an existing engine directory.
   for (const file of manifest.files) {
-    await verifyFile(source, file);
+    const sourceFile = { ...file, path: file.sourcePath ?? file.path };
+    await verifyFile(source, sourceFile);
     const target = path.join(destination, ...file.path.split('/'));
     await mkdir(path.dirname(target), { recursive: true });
     await assertPlainLocalPath(target);
-    await copyFile(path.join(source, ...file.path.split('/')), target, constants.COPYFILE_EXCL);
+    await copyFile(path.join(source, ...sourceFile.path.split('/')), target, constants.COPYFILE_EXCL);
     await verifyFile(destination, file); // Check the bytes we will execute/load, not only the source.
   }
   await writeFile(path.join(destination, 'freac.xml'), profile, { flag: 'wx' });
