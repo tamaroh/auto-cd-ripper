@@ -17,7 +17,7 @@ export async function tagManualRecord(file:string,confirmation:{recordSHA256:str
     if(digest(bytes)!==before.sha256||JSON.stringify(before)!==JSON.stringify(await snapshot(file,signal)))throw Error('Manual record changed');
     validateManualRecord(record);
     // Recheck the confirmed input at every native boundary and the final result boundary.
-    const check=async()=>{signal.throwIfAborted();if(JSON.stringify(before)!==JSON.stringify(await snapshot(file,signal)))throw Error('Confirmed manual record changed');};
+    const check=async()=>{signal.throwIfAborted();if(JSON.stringify(before)!==JSON.stringify(await snapshot(file,signal)))throw Error('Confirmed manual record changed');await ports.manualRecordGuard?.(signal);signal.throwIfAborted();};
     const tagged=await tagCopies({...storage,toc:record.toc,outputNames:record.tracks.map(t=>t.outputName),
       sources:record.tracks.map(t=>({track:t.number,file:t.sourceFile,sha256:t.sourceSHA256})),
       manual:{record,recordSHA256:before.sha256,contentPin:manualContentPin(record),userConfirmed:true}}, {...ports,manualRecordGuard:check,signal});

@@ -16,7 +16,7 @@ export interface CopyTagStorage {
   tools:FlacTools;toolPins:{file:string;sha256:string}[];
 }
 export type CopyTagRequest=CopyTagStorage&(TagSelection|ManualSelection);
-export interface CopyTagPorts {rootGate:DedicatedRoot;runner:ProcessRunner;signal?:AbortSignal;copy?:(source:string,destination:string,signal:AbortSignal)=>Promise<void>;manualRecordGuard?:(signal:AbortSignal)=>Promise<void>}
+export interface CopyTagPorts {rootGate:DedicatedRoot;runner:ProcessRunner;signal?:AbortSignal;copy?:(source:string,destination:string,signal:AbortSignal)=>Promise<void>;manualRecordGuard?:(signal:AbortSignal)=>Promise<void>;privatePathGuard?:(file:string,isFile:boolean,signal:AbortSignal)=>Promise<void>}
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const nested=(parent:string,child:string)=>{const r=path.relative(parent.toLowerCase(),child.toLowerCase());return !r||!r.startsWith('..'+path.sep)&&r!=='..'&&!path.isAbsolute(r);};
 function healthy(a:AudioCheck,track:number,samples:number):void {
@@ -65,6 +65,8 @@ export async function tagCopies(request:CopyTagRequest,ports?:CopyTagPorts):Prom
     const parent=path.join(root,'tagging');await mkdir(parent,{recursive:true,mode:0o700});await plain(parent);
     job=path.join(parent,r.jobName);if(job.length+Math.max(40,...plan.map(p=>p.outputName.length+7))>250)throw Error('Tag staging path exceeds conservative Windows limit');
     await mkdir(job,{mode:0o700});ownedJob=true;await plain(job); // Existing/partial jobs are retained and never adopted.
+    const privacy=async(file:string,isFile=false)=>{signal.throwIfAborted();await ports.privatePathGuard?.(file,isFile,signal);signal.throwIfAborted();};
+    await privacy(parent);await privacy(job);
     const save=(name:string,value:unknown)=>writeNew(path.join(job!,name),value);
     await save('request.json',r);await save('plan.json',plan);await save('metadata-provenance.json',metadata);
     const run:ProcessRunner=async(options:RunOptions)=>{
@@ -79,18 +81,18 @@ export async function tagCopies(request:CopyTagRequest,ports?:CopyTagPorts):Prom
     for(const [i,s] of r.sources.entries()){
       signal.throwIfAborted();const first=await snapshot(s.file,signal);if(first.sha256!==s.sha256)throw Error('Source pin mismatch');
       try{await lstat(s.file+'.temp');throw Error('Partial companion present');}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
-      const logs=path.join(job,`before-${i+1}`);await mkdir(logs);
+      const logs=path.join(job,`before-${i+1}`);await mkdir(logs);await privacy(logs);
       const a=await verifyFlac(r.tools,s.file,s.track,logs,signal,run);healthy(a,s.track,plan[i]!.expectedSamples);
       if(!same(first,await snapshot(s.file,signal)))throw Error('Source changed before copy');before.push(first);checks.push(a);
     }
     await save('before.json',{sources:before,audio:checks,tools});
-    const audio=path.join(job,'audio');await mkdir(audio);const outputs:FileSnapshot[]=[];
+    const audio=path.join(job,'audio');await mkdir(audio);await privacy(audio);const outputs:FileSnapshot[]=[];
     for(const [i,p] of plan.entries()){
       signal.throwIfAborted();const source=r.sources[i]!,destination=path.join(audio,p.outputName);
       await plain(audio);if(!same(before[i],await snapshot(source.file,signal)))throw Error('Source changed at copy boundary');
-      await (ports.copy??copyExclusive)(source.file,destination,signal);await plain(destination);
+      await (ports.copy??copyExclusive)(source.file,destination,signal);await plain(destination);await privacy(destination,true);
       if((await snapshot(destination,signal)).sha256!==before[i]!.sha256||!same(before[i],await snapshot(source.file,signal)))throw Error('Copy/source integrity mismatch');
-      const tags=path.join(job,`tags-${i+1}.txt`);await writeFile(tags,tagText(p.tags),{encoding:'utf8',flag:'wx',mode:0o600});
+      const tags=path.join(job,`tags-${i+1}.txt`);await writeFile(tags,tagText(p.tags),{encoding:'utf8',flag:'wx',mode:0o600});await privacy(tags,true);
       const edit=await run({executable:r.tools.metaflac,args:['--no-utf8-convert','--remove-all-tags','--import-tags-from='+tags,destination],timeoutMs:30000,
         stdoutFile:path.join(job,`edit-${i+1}.stdout.log`),stderrFile:path.join(job,`edit-${i+1}.stderr.log`)});
       if(edit.code!==0||edit.termination!=='none'||edit.error||!edit.safeToReleaseLock||edit.processState!=='exited'||edit.stderr.trim()||edit.stdout.trim())throw Error('Tag edit did not finish cleanly');
@@ -102,7 +104,7 @@ export async function tagCopies(request:CopyTagRequest,ports?:CopyTagPorts):Prom
       if((await lstat(readLog)).size>128*1024)throw Error('Tag readback exceeds limit');
       const readText=new TextDecoder('utf-8',{fatal:true}).decode(await readFile(readLog,{signal}));
       if(readText!==read.stdout)throw Error('Tag readback/log disagree');checkReadback(readText,p.tags);
-      const logs=path.join(job,`after-${i+1}`);await mkdir(logs);
+      const logs=path.join(job,`after-${i+1}`);await mkdir(logs);await privacy(logs);
       const a=await verifyFlac(r.tools,destination,p.track,logs,signal,run);healthy(a,p.track,p.expectedSamples);
       if(a.pcmMD5!==checks[i]!.pcmMD5||!same(tagged,await snapshot(destination,signal))||!same(before[i],await snapshot(source.file,signal)))throw Error('Tagged copy PCM/source changed');
       outputs.push(tagged);
