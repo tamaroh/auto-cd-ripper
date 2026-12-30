@@ -199,6 +199,10 @@ Persist provenance=manual-review, userConfirmed and local record pin, MusicBrain
 
 Official rate/RFC statements do not convert unknown response/header history into a known finite wait. Current recovery/approval path stays held, not a protocol-defined eternal lock; do not reboot or reset old markers as a substitute. [Decision and source references](PHASE3-RATE-RECOVERY-DECISION.md), [manual UX/real-test consent requirements](PHASE3-MANUAL-TAGGING.md).
 
+### 7.13 MusicBrainz slow-response budget (offline review)
+
+Fixed canonical client and HTTPS transport share30,000ms default/maximum for transport start through body EOF/closure, with existing bounded close grace/unknown preservation. Local guards/rate/intent/evidence stay outside that HTTP timer and inside the unchanged120s session parent. Retain max2GET,1.1s gap, knownRetry-After, size limit, no retry/redirect/proxy and fail-closed receipt/lease rules. CLI remains sealed. Official terms and the review-only route to a separately approved new trial are in [30s review](PHASE3-MUSICBRAINZ-30S-REVIEW.md). Old wire/HTTP/clock/RetryAfter unknowns remain unknown; new timeout is no old-lease reset. The finite tag-stage proposal is not connected to actual roots/controllers or proof of stopped I/O.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.

@@ -135,7 +135,7 @@ test('absolute deadline covers response stall and bounded close confirmation',as
   const h=harness(()=>{});h.socket.closes=false;
   const p=musicBrainzHttps(h.port)(plan(),new AbortController().signal);
   const assertion=expect(p).rejects.toMatchObject({uncertain:true,message:'HTTPS absolute deadline'});
-  await vi.advanceTimersByTimeAsync(5250);await assertion;expect(h.req.destroys).toBeGreaterThan(0);
+  await vi.advanceTimersByTimeAsync(30250);await assertion;expect(h.req.destroys).toBeGreaterThan(0);
 });
 
 test('unknown closure blocks subsequent MbHttp gate request without another port call',async()=>{
@@ -174,7 +174,14 @@ test('absolute deadline also bounds pre-response/DNS wait; request error before 
   const port:HttpsRequestPort=()=>req as unknown as ClientRequest;
   const p=musicBrainzHttps(port)(plan(),new AbortController().signal);
   const assertion=expect(p).rejects.toMatchObject({message:'HTTPS absolute deadline',uncertain:false});
-  await vi.advanceTimersByTimeAsync(5000);await assertion;expect(req.closed).toBe(true);
+  await vi.advanceTimersByTimeAsync(29999);expect(req.closed).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);await assertion;expect(req.closed).toBe(true);
+});
+
+test('native injected transport accepts a twenty-second body and confirms every owned close',async()=>{
+  const h=harness(h=>{setTimeout(()=>h.res.eof(),20000);});
+  const p=musicBrainzHttps(h.port)(plan(),new AbortController().signal);await vi.advanceTimersByTimeAsync(20001);
+  expect((await p).status).toBe(200);expect([h.req.closed,h.res.closed,h.socket.closed]).toEqual([true,true,true]);expect(h.calls).toHaveLength(1);
 });
 
 test('native error with all resources closed reports confirmed closure through the budget wrapper',async()=>{

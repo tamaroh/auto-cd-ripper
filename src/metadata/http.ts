@@ -2,6 +2,7 @@ import { discIdentity } from './discid.js';
 import type { Toc } from '../model.js';
 
 export const MB_MAX_BYTES=1024*1024;
+export const MB_HTTP_TIMEOUT_MS=30000;
 const headers=Object.freeze({'User-Agent':'auto-cd-ripper/0.1 ( https://github.com/tamaroh/auto-cd-ripper/issues )',
   Accept:'application/json','Accept-Encoding':'identity'});
 export interface MbRequest {kind:'exact-discid'|'release-detail';method:'GET';url:string;redirect:'error';credentials:'omit';headers:Readonly<Record<string,string>>}
@@ -97,9 +98,9 @@ export interface HttpLocalHooks {
 export class MbHttp {
   readonly evidence:MbEvidence[]=[];
   constructor(private readonly transport:MbTransport,private readonly gate=sharedGate,private readonly evidenceSink?:EvidenceSink,private readonly hooks:HttpLocalHooks={}){}
-  async get(plan:MbRequest,parent?:AbortSignal,timeoutMs=5000):Promise<{status:number;value:unknown}> {
+  async get(plan:MbRequest,parent?:AbortSignal,timeoutMs=MB_HTTP_TIMEOUT_MS):Promise<{status:number;value:unknown}> {
     const request=canonical(plan);
-    if(!Number.isInteger(timeoutMs)||timeoutMs<10||timeoutMs>5000)throw new Error('Invalid HTTP deadline (maximum 5 seconds)');
+    if(!Number.isInteger(timeoutMs)||timeoutMs<10||timeoutMs>MB_HTTP_TIMEOUT_MS)throw new Error('Invalid HTTP deadline (maximum 30 seconds)');
     const controller=new AbortController(), pieces:Buffer[]=[];
     const observation:RequestObservation={preflight:'not-started',postflight:'not-started',persistence:'not-started',
       transportStarted:false,responseObserved:false,closure:'not-started',wireState:'not-started',events:[]};

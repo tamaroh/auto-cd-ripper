@@ -83,9 +83,9 @@ test('postflight clock/rate failure cannot become a complete result',async()=>{
   const p=http.get(request()).catch(e=>e);await vi.advanceTimersByTimeAsync(0);expect(await p).toMatchObject({uncertain:true});
   expect(http.evidence[0]!.observation).toMatchObject({closure:'confirmed',postflight:'failed',persistence:'not-started'});
 });
-test('HTTP deadline cannot be expanded beyond five seconds',async()=>{
+test('HTTP deadline cannot be expanded beyond thirty seconds',async()=>{
   let calls=0;const http=new MbHttp(async r=>{calls++;return response(r);});
-  await expect(http.get(request(),undefined,5001)).rejects.toThrow('maximum 5');expect(calls).toBe(0);
+  await expect(http.get(request(),undefined,30001)).rejects.toThrow('maximum 30');expect(calls).toBe(0);
 });
 test('stage observation contains only fixed labels/states/relative times, never request identifiers',async()=>{
   const r=request(),http=new MbHttp(async q=>response(q),new RateGate());const p=http.get(r);await vi.advanceTimersByTimeAsync(0);await p;
@@ -103,4 +103,37 @@ test('two-step candidate lookup waits for slow local storage before detail, with
   },new RateGate(),async()=>{await delay(6001);saved++;},{preflight:async()=>delay(6001),postflight:async()=>delay(6001),persistObservation:async()=>delay(6001)});
   const p=client.lookup(f.toc,undefined,50);await vi.advanceTimersByTimeAsync(50000);const result=await p;
   expect(result.resolution.status).toBe('resolved');expect(calls).toBe(2);expect(saved).toBe(2);expect(result.ioUncertain).toBe(false);
+});
+
+test('default thirty-second HTTP budget accepts a twenty-second response without retry',async()=>{
+  let calls=0;const http=new MbHttp(async r=>{calls++;await delay(20000);return response(r);},new RateGate());
+  const p=http.get(request());await vi.advanceTimersByTimeAsync(20001);
+  expect((await p).status).toBe(200);expect(calls).toBe(1);expect(http.evidence[0]!.observation.closure).toBe('confirmed');
+});
+test('default thirty-second budget includes slow body EOF, not only response headers',async()=>{
+  const http=new MbHttp(async r=>({...response(r),body:(async function*(){await delay(29999);yield Buffer.from('{}');})()}),new RateGate());
+  const p=http.get(request());await vi.advanceTimersByTimeAsync(29999);expect((await p).status).toBe(200);
+});
+test('thirty-second timeout retains unknown closure and never automatically retries',async()=>{
+  let calls=0;const http=new MbHttp(async()=>{calls++;return new Promise(()=>{});},new RateGate());
+  const p=http.get(request()).catch(e=>e);await vi.advanceTimersByTimeAsync(30251);
+  expect(await p).toMatchObject({uncertain:true});expect(calls).toBe(1);expect(http.evidence[0]!.observation.closure).toBe('unknown');
+});
+test('two near-limit HTTP responses plus local guards/storage and rate gap fit the shared 120-second budget',async()=>{
+  const f=metadataFixture(),parent=new AbortController(),deadline=setTimeout(()=>parent.abort('deadline'),120000),at:number[]=[];
+  const client=new MusicBrainzCandidates(async r=>{
+    at.push(performance.now());await delay(29000);const b=Buffer.from(JSON.stringify(r.kind==='exact-discid'?f.lookup:f.release));
+    return {...response(r),body:(async function*(){yield b;})()};
+  },new RateGate(),async()=>delay(5000),{preflight:async()=>delay(8000),postflight:async()=>delay(1000),persistObservation:async()=>delay(500)});
+  const p=client.lookup(f.toc,parent.signal);await vi.advanceTimersByTimeAsync(90000);const result=await p;clearTimeout(deadline);
+  expect(result.resolution.status).toBe('resolved');expect(result.ioUncertain).toBe(false);expect(at).toHaveLength(2);
+  expect(at[1]!-at[0]!).toBeGreaterThanOrEqual(29000+1100);expect(result.evidence.every(e=>e.observation.persistence==='complete')).toBe(true);
+});
+test('shared 120-second deadline still rejects two-step work that exceeds local plus HTTP allowance',async()=>{
+  const f=metadataFixture(),parent=new AbortController();setTimeout(()=>parent.abort('deadline'),120000);let calls=0;
+  const client=new MusicBrainzCandidates(async r=>{calls++;await delay(29000);const b=Buffer.from(JSON.stringify(r.kind==='exact-discid'?f.lookup:f.release));return {...response(r),body:(async function*(){yield b;})()};},new RateGate(),async()=>delay(5000),
+    {preflight:async()=>delay(30000),postflight:async()=>delay(5000),persistObservation:async()=>delay(1000)});
+  const p=client.lookup(f.toc,parent.signal);await vi.advanceTimersByTimeAsync(120251);const result=await p;
+  expect(result.resolution.status).toBe('unavailable');expect(result.ioUncertain).toBe(true);expect(calls).toBe(2);
+  await vi.advanceTimersByTimeAsync(40000);expect(result.resolution.status).toBe('unavailable');expect(calls).toBe(2);
 });

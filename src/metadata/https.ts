@@ -1,11 +1,11 @@
 import { Agent, request as nodeRequest, type RequestOptions } from 'node:https';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import { checkServerIdentity, rootCertificates, type TLSSocket } from 'node:tls';
-import { canonical, MB_MAX_BYTES, MetadataIoError, type MbTransport, type MbResponse } from './http.js';
+import { canonical, MB_MAX_BYTES, MB_HTTP_TIMEOUT_MS, MetadataIoError, type MbTransport, type MbResponse } from './http.js';
 
 /** Only the native request call is injectable. No URL, TLS or proxy configuration port. */
 export type HttpsRequestPort = (options: RequestOptions, response: (r: IncomingMessage) => void) => ClientRequest;
-const DEADLINE_MS = 5000;
+const DEADLINE_MS = MB_HTTP_TIMEOUT_MS;
 const CLOSE_MS = 250;
 
 function responseHeaders(response: IncomingMessage): Record<string,string> {

@@ -1,5 +1,7 @@
 # Phase 3：rate/Retry-Afterと旧照会の判断
 
+**更新：** [30秒HTTP予算と現実的な次回照会の最小条件](PHASE3-MUSICBRAINZ-30S-REVIEW.md)。本人の自動metadata MVPを優先するが、旧unknown/markerは維持。次回の残余unknownリスクと個別承認・停止/履歴/pin確認を整理した設計であり、実復旧/GETは未開放。以下は従来の保守的判断と根拠。
+
 c65e3c5レビュー後、公式公開文書だけを確認。API・Disc ID照会や運営への問い合わせはしていない。結論は**現実装の旧照会復旧を保留し、今は再起動を求めない**。旧wire/HTTP/clock unknown、消費済み承認・lease/once/claimは変更しない。
 
 MusicBrainzはUser-Agent・送信元IP・全体負荷で制限し、公開頁ではIP当たり平均1 req/s、識別可能なUser-Agent等を説明する。ruleは変更され得る。これはクライアント一rootの間隔だけでサービス可用性を保証する規則でも、lost responseのheaderが何秒後に消滅するという期限でもない。[MusicBrainz公式rate rule](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting)
