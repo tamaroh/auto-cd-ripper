@@ -76,7 +76,7 @@ See [candidate comparison and validation plan](PHASE1-RIPPING-ENGINE-SPIKE.md), 
 
 ## Phase 3 — Identification and tagging
 
-**Current scope:** direct user permission confirms same-source read-only inspection, new-tag-folder-only ACL and one later copy-only tagging trial. Preparation succeeds; same 11-track source/request/validation/TOC/current hashes, official runtime, new private root/child/file/space, pinned private plan/launcher and source immutability pass. NO trial/copy/tag/once consumption. [Measured preparation status](PHASE3-MANUAL-PREPARATION-STATUS.md). STOP for Dot review before the single authorized trial; normal CLI sealed, old lookup held and untouched.
+**Current scope:** after Dot reviewed79d2e2d/8863d78, one authorized manual trial controller stopped before launcher invocation at root-runtime-privacy preflight. Source/record/runtime-set/source11 binding passed; individual failing privacy/runtime/space condition is unknown. Original snapshots unchanged, no release/once/audio/tag/start. [Result](PHASE3-MANUAL-TRIAL-RESULT.md). NO retry, stop for result review; normal CLI sealed and old lookup held/unchanged.
 
 **2026-12-30 update:** Dot reviewed 726860d and relayed the user's continuation request. Add only the explicit source/validation/request-hash to new private metadata-job binding, with injected fake requests and synthetic/invented fixtures. Normal CLI metadata remains sealed before reads/network, and native HTTPS is not wired to it. See [job contract and bounded guarantees](PHASE3-METADATA-JOB.md). No real audio/optical/query/tag actions. Same draft PR; review required before opening real I/O.
 
@@ -149,6 +149,8 @@ The first slice does not meet that full exit: no live metadata, path creation or
 **Exit:** unattended restartable operation with an operator runbook and rollback procedure.
 
 ## Decision log
+
+- 2026-12-30: Dot approved the prepared79d2e2d fixed manual trial under direct user permission. One scoped controller run passed reviewed code/plan/compiled40/source11 binding but stopped at root-runtime-privacy before reviewer release/launcher. Original snapshots unchanged, release/once/tagging/controller-start all absent, no audio copy/tag/decode or HTTP. Compound stage does not identify the individual root/runtime/privacy/space failure; do not speculate or treat prep success as current success. No retry. Retain private failure record, publish non-identifying result/docs only, same draft STOP. [Trial result](PHASE3-MANUAL-TRIAL-RESULT.md).
 
 - 2026-12-30: User directly authorized read-only inspection of the same 11 FLAC/validation records, one new tag-only folder ACL, and one later copy-tag trial; prepare first and wait for Dot. Scoped preparation succeeds after fixing an unavailable Get-FileHash helper by using standard .NET SHA256 on the same archive/file inputs. Independent source/request/validation/TOC/current hashes and official runtime match; original snapshots unchanged. New root/child/file privacy and free-space checks pass, private record/plan/approval/runtime/held launcher are pinned; all 40 compiled JS match reviewed source file set, launcher syntax/pin re-read passes. No real decode/copy/tag/GET/once consumption; no reviewer release. Docs-only result update, previous 572 tests are historical (not rerun), same draft STOP for review. [Preparation proof summary](PHASE3-MANUAL-PREPARATION-STATUS.md).
 

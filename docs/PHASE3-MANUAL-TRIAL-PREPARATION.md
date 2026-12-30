@@ -1,5 +1,7 @@
 # 手動タグ：一度の限定試験に向けた準備
 
+**現在：** [実起動前の停止結果](PHASE3-MANUAL-TRIAL-RESULT.md)。Dotレビュー後の一回の直前確認が不合格、コピー/タグ/once消費なし。再実行せず結果レビュー待ち。以下は準備設計の履歴。
+
 **最新：本人の直接許可を得て[実準備が完了](PHASE3-MANUAL-PREPARATION-STATUS.md)、launcherは未実行・Dotレビュー待ち。** 以下は8863d78時点のsource設計と承認案を含む履歴。実準備ではread-only照合と新規tag-only private record/plan/launcher作成までを実施し、コピー・タグ・once消費をしていない。 通常CLIは封印し、`manual-trial.ts`にも起動コードやネット接続を置かない。旧MusicBrainz試行の復旧、消費済み承認、lease/once/claimとは独立し、それらを読取り・更新しない。
 
 ## 固定するもの
