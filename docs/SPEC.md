@@ -155,6 +155,12 @@ Record preflight, transport invocation, response, confirmed/unknown closure and 
 
 Normal metadata CLI, including authorized-prepare/run, is sealed before private input reads; injected fake ports exercise the workflow only. This update does not read/write the actual private root, historical evidence, original audio or real metadata, release/once/claim/lease state, nor issue HTTP. Historical failure/root cause and consumed recovery state remain unchanged. [Regression evidence and unverified limits](PHASE3-DEADLINE-SEPARATION.md). Quality A, fresh AR/CTDB not-run, review-required and no publication stay independent.
 
+### 7.7 Explicit recovery contract (offline proposal only)
+
+Retain old failure/approval/once/claim/lease/journal hashes and historical wire unknown/upper bounds. A different trial must have fresh individual user consent plus reviewer confirmation bound to the complete ordered history, fixed root/source/request and stopped-process-instance/owned-I/O/pending-write proofs. A known finite Retry-After/rate bound must have elapsed, followed by at least 1.1 seconds on a continuous monotonic/wall clock. Missing, ambiguous, running or changed state fails closed; PID alone or elapsed time is never stop proof.
+
+An injected-only journal protocol exclusively reserves the parent's one successor first, then appends the new individual approval and final receipt, rechecking context between awaits. No delete/replace/reset operation exists. Crash/partial/late writes leave occupied slots and cannot authorize execution; competing approvals cannot obtain two successors. All records explicitly have executable=false. This is neither an execution token nor a way to bypass the existing MusicBrainz lease. Native attestation/journaling, recovery reconciliation and runner integration need separate review/implementation and new real-trial authorization. Normal CLI remains sealed and the actual consumed trial is untouched. [Design and concrete blockers](PHASE3-RECOVERY-CONTRACT.md).
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.
