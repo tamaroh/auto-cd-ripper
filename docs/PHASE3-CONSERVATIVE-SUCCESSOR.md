@@ -1,5 +1,7 @@
 # 旧unknownを保持する新規個別試行：offline経路
 
+**分岐5の次slice：** [現在inventoryの観測checkpoint＋後日の完全Restart](PHASE3-OBSERVATION-CHECKPOINT.md)をoffline実装。旧trialのboot/clockはunknownのまま、新しい観測と新bootで対照する。fixed wrapper/安全なpin保持/owner attestationのreviewと限定承認が必要で、実操作は未開放。以下は当初の分岐整理を含む履歴。
+
 自動metadata取得のMVPを優先し、d34635bの30秒HTTP予算に続く小さな復旧policyを実装。旧試行を復活させず、旧wire/HTTP/clock/Retry-After unknown、lease/once/claim/証拠を残したまま、別の個別承認・試行IDを用意する。**現在はfake/新規test rootだけ、全receiptはexecutable=false。実行入口・通常CLIは封印、実rootへのアクセスや新規GETはない。**
 
 ## 追加した最小経路

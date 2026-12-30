@@ -2,7 +2,7 @@
 
 Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。**Phase 2を承認・マージ済み、Phase 3の最初の小さい実装をdraftレビューへ提出する段階**です。本人は2026-12-29に外部DB照合を延期するPhase 2選択肢Aを承認し、21:25 JST頃にPR #3のマージとPhase 3開始を別途承認しました。[Phase 2受入記録と残件](docs/PHASE2-CLOSEOUT.md)を参照。
 
-**現在：[同一rootでの新規個別試行policy](docs/PHASE3-CONSERVATIVE-SUCCESSOR.md)をoffline実装し、レビュー待ち。** 停止・履歴/pin・既知制限の証明、1時間の連続monotonic待機、残余unknownへの新しい個別承認を要求し、旧run/lease/onceを復活させません。新runは追記・再読するprepared-onlyで実行不能、通常CLIも封印。check/build/615テスト合格。次の限定read-only範囲とcheckpointによる分岐を文書化し、実root/boot/GETには触れていません。自動metadata MVPの実証は未完了です。以下は履歴です。
+**現在：[観測checkpoint＋後日の完全Restartによるoffline対照](docs/PHASE3-OBSERVATION-CHECKPOINT.md)を実装し、レビュー待ち。** 旧trialのboot/clock正常性は主張せず、現在inventory/sourceと新anchorを一件だけ保存する設計です。別boot・記録不変・新owner/新時計での1時間を検証し、check/build/648テスト合格。実操作・実行入口は未開放で、固定wrapper/安全なpin保持/owner確認のreviewが必要です。実checkpointやRestartを求めず、以下は履歴です。
 
 今回のPhase 3は、独立TOCからMusicBrainz Disc IDを計算し、架空のAPI応答から候補を厳格に判定する内部APIまでです。日本語・artist credits・複数discを保持し、曖昧・欠落・危険なWindows名は保留します。実サービスへの照会、実音声の読取り、カバー取得、タグ書込みはまだ行いません。[設計・一次資料・再現テスト・未検証点](docs/PHASE3-METADATA-SLICE.md)を参照。check/buildと242テストが合格しました。メタデータが一意でもAR/CTDB not-run、総合review-required、公開不可は変わりません。
 

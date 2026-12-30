@@ -13,10 +13,14 @@ export interface BootCheckpoint {
 export interface ClockSample {bootRecord:number;wallMs:number;monoMs:number}
 const integer=(v:unknown)=>{if(!Number.isSafeInteger(v)||Number(v)<0)throw Error('Invalid boot/clock value');};
 export function validateBoot(b:BootObservation):void {
+  validateBootIdentity(b);
+  if(b.clockChanges!==0||b.observedMs<=b.bootMs||Math.abs(b.observedMs-b.bootMs-b.uptimeMs)>2000)throw Error('Full boot/clock evidence unavailable');
+}
+/** Identity only: historical clock changes stay historical; continuity needs a newly measured anchor window. */
+export function validateBootIdentity(b:BootObservation):void {
   if(!b||!sameBootKeys(b))throw Error('Unknown boot schema');
   for(const key of ['bootMs','observedMs','uptimeMs','startRecord','bootRecord','bootType','clockChanges','priorStartRecord','priorStartMs'] as const)integer(b[key]);
-  if(b.logComplete!==true||b.bootType!==0||b.clockChanges!==0||b.startRecord<=0||b.bootRecord<=0||b.startRecord===b.bootRecord||b.observedMs<=b.bootMs||
-    Math.abs(b.observedMs-b.bootMs-b.uptimeMs)>2000)throw Error('Full boot/clock evidence unavailable');
+  if(b.logComplete!==true||b.bootType!==0||b.startRecord<=0||b.bootRecord<=0||b.startRecord===b.bootRecord||b.uptimeMs<=0)throw Error('Full boot identity unavailable');
 }
 const sameBootKeys=(b:BootObservation)=>Object.keys(b).sort().join()===['bootMs','observedMs','uptimeMs','startRecord','bootRecord','bootType','clockChanges','logComplete','priorStartRecord','priorStartMs'].sort().join();
 /** A reviewed pre-shutdown checkpoint, not old PID/file time alone, binds records to the old boot. */
