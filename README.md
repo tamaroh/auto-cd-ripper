@@ -10,6 +10,8 @@ PR #4の初回レビュー後、固定MusicBrainz GET専用のNode HTTPS transpo
 
 f0b46ddのレビュー後、固定専用rootのread-only Windows検査、単調時計とlease保持、各responseの先行耐久保存、receiptの完全性・候補再計算、private request準備を追加しました。[実照会前ゲートと具体的な次の条件](docs/PHASE3-LIVE-LOOKUP-GATES.md)を参照。check/build／350テスト合格。新規空テストrootは厳格DACL条件を満たさず**拒否**され、ACLは変更していません。`metadata-prepare`も通常CLIでは無効。実照会はまだ承認・実行していません。
 
+その後、本人が08:48 JSTに限定試験Aを承認。**新規LocalAppData rootだけ**のACLを限定し、root／子dir／空fileの秘密性を確認しました。許可済み11曲の原本不変・hash/manifest/TOC照合とprivate request準備も完了。[承認済み準備結果と一度だけの入口](docs/PHASE3-AUTHORIZED-PREPARATION.md)を参照。check/build／366テスト合格。SIGINTと最大2 GETのscoped CLIを追加していますが、review-token未作成で保持中。実GETは0件のまま、Dotの短いレビュー待ちです。
+
 最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
 ## 準備と確認

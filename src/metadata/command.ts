@@ -34,7 +34,7 @@ export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):
   if(!ports.transport||!ports.rootGate){summary('disabled-pending-review');return 1;}
   const timeout=ports.timeoutMs??120000;
   if(!Number.isInteger(timeout)||timeout<10||timeout>120000){summary('failed');return 1;}
-  const controller=new AbortController(),abort=()=>controller.abort('cancel');
+  const controller=new AbortController(),abort=()=>controller.abort(ports.signal?.reason==='deadline'?'deadline':'cancel');
   ports.signal?.addEventListener('abort',abort,{once:true});if(ports.signal?.aborted)abort();
   const timer=setTimeout(()=>controller.abort('deadline'),timeout),signal=controller.signal;
   let job:MetadataJob|undefined,lease:MusicBrainzLease|undefined,retain=false,status='failed';

@@ -1,5 +1,7 @@
 # Phase 3：実照会前の安全ゲートとrequest準備
 
+履歴：以下は3ea8854／350テスト時点。本人が08:48 JSTにAを承認した後の新規private root ACL・実入力準備・reviewer-held CLIは[次sliceの結果](PHASE3-AUTHORIZED-PREPARATION.md)を参照。初期空rootの拒否を成功へ書換えず、新しく承認されたrootだけを用意した。実GETは引き続き0。
+
 2026-12-30、Dotがf0b46ddをレビューし、この小さい準備sliceを許可した。**通常CLIの実通信はまだ無効**。実盤／既存実FLAC／実Disc ID／実HTTP／artwork／タグ／光学操作は使わない。例外は、新規作成した空の専用テストrootに限るread-only Windows検査。ACL・権限・恒久設定は変更しない。
 
 ## 固定専用rootと実測

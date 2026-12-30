@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {EventEmitter} from 'node:events';
 import {copyFile,link,mkdir,readFile,readdir,symlink,writeFile,unlink} from 'node:fs/promises';
 import path from 'node:path';
 import {expect,test,vi} from 'vitest';
@@ -6,12 +7,13 @@ import {metadataMain} from '../src/metadata/command.js';
 import {DedicatedRoot} from '../src/metadata/root-policy.js';
 import {readMetadataReceipt} from '../src/metadata/receipt.js';
 import {prepareMetadataMain} from '../src/metadata/prepare.js';
+import {authorizedMetadataEntry,boundedGetTrial,type AuthorizedPorts} from '../src/metadata/authorized.js';
 import {snapshot,sourceNames,validationNames} from '../src/metadata/input.js';
 import {digest,MetadataJob,MusicBrainzLease,directory} from '../src/metadata/private-store.js';
 import {runOfflineAr} from '../src/offline-ar.js';
 import {JobStore} from '../src/staging.js';
 import {runProcess} from '../src/process.js';
-import type {MbTransport} from '../src/metadata/http.js';
+import {exactRequest,type MbTransport} from '../src/metadata/http.js';
 import {metadataFixture} from './metadata-helpers.js';
 import {config,fixture,flacTools,temp} from './helpers.js';
 
@@ -296,4 +298,73 @@ test.each(['missing-response','truncated-receipt','truncated-response','missing-
     Object.assign(r.files.find((f:{name:string})=>f.name==='candidate.json'),{sha256:digest(b),bytes:b.length});await s.save(job,'completed.json',r);
   }
   await expect(readMetadataReceipt(job)).rejects.toThrow();
+});
+
+async function authorizedSetup(){
+  const s=await setup(),events=new EventEmitter();await s.rootGate.verify(s.privateRoot,new AbortController().signal);
+  const context={version:1,scope:'musicbrainz-same-disc-once',root:s.privateRoot,sourceJob:s.source,validationJob:s.validation,maxGets:2,approval:'user-A-2026-12-30-0848JST'};
+  await s.save(s.privateRoot,'context.json',context);
+  const factory=vi.fn(()=>s.port),ports:AuthorizedPorts={
+    rootFactory:root=>{if(root!==s.privateRoot)throw Error('not configured');return s.rootGate;},
+    fileProbe:async()=>({version:1,windows:true,fixedNtfs:true,ownerCurrent:true,privateDacl:true,userFullInheritance:true,ancestorsPlain:true}),
+    transportFactory:factory,output:s=>lines.push(s),
+  },lines:string[]=[];
+  const args=async(action:'prepare'|'run')=>{const file=path.join(s.privateRoot,action==='prepare'?'context.json':'session.json');return ['--settings',file,'--settings-sha256',digest(await readFile(file))];};
+  const invoke=async(action:'prepare'|'run',override:AuthorizedPorts={})=>authorizedMetadataEntry(action,await args(action),{...ports,...override},events);
+  const release=async()=>s.save(s.privateRoot,'review-release.json',{version:1,scope:context.scope,reviewed:true,sessionSHA256:(await args('run'))[3],maxGets:2});
+  return {...s,events,ports,lines,factory,args,invoke,release,context};
+}
+test('authorized preparation produces private session; absent reviewer release never instantiates HTTP',async()=>{
+  const s=await authorizedSetup();expect(await s.invoke('prepare')).toBe(2);expect(s.factory).not.toHaveBeenCalled();
+  expect(await s.invoke('run')).toBe(1);expect(s.lines.join('')).toContain('held-for-review');expect(s.factory).not.toHaveBeenCalled();
+  expect(s.lines.join('')).not.toContain(s.root);expect(s.lines.join('')).not.toContain(s.f.identity.id);
+  expect(await readdir(s.privateRoot)).not.toContain('run-once.json');expect(s.events.listenerCount('SIGINT')).toBe(0);
+});
+test('review-released fake trial makes exactly two canonical GETs and cannot be replayed',async()=>{
+  const s=await authorizedSetup();expect(await s.invoke('prepare')).toBe(2);await s.release();
+  expect(await s.invoke('run')).toBe(2);expect(s.calls).toEqual(['exact-discid','release-detail']);expect(s.factory).toHaveBeenCalledTimes(1);
+  expect(await s.invoke('run')).toBe(1);expect(s.factory).toHaveBeenCalledTimes(1);
+  expect((await readMetadataReceipt((await s.jobs())[0]!)).status).toBe('resolved');
+});
+test.each(['scope','root','budget','endpoint','approval'])('authorized context rejects changed %s without transport',async kind=>{
+  const s=await authorizedSetup(),ctx={...s.context};
+  if(kind==='scope')ctx.scope='other';if(kind==='root')ctx.root=s.root;if(kind==='budget')ctx.maxGets=3;
+  if(kind==='endpoint')Object.assign(ctx,{endpoint:'https://example.invalid'});if(kind==='approval')ctx.approval='not-approved';
+  await s.save(s.privateRoot,'context.json',ctx);expect(await s.invoke('prepare')).toBe(1);expect(s.factory).not.toHaveBeenCalled();
+});
+test('wrong settings pin, file privacy or reviewer session pin prevents native factory',async()=>{
+  const s=await authorizedSetup(),args=await s.args('prepare');args[3]='0'.repeat(64);
+  expect(await authorizedMetadataEntry('prepare',args,s.ports,s.events)).toBe(1);
+  expect(await s.invoke('prepare',{fileProbe:async()=>({version:1,windows:true,fixedNtfs:true,ownerCurrent:true,privateDacl:false,userFullInheritance:true,ancestorsPlain:true})})).toBe(1);
+  expect(await s.invoke('prepare')).toBe(2);await s.release();const token=JSON.parse(await readFile(path.join(s.privateRoot,'review-release.json'),'utf8'));token.sessionSHA256='0'.repeat(64);await s.save(s.privateRoot,'review-release.json',token);
+  expect(await s.invoke('run')).toBe(1);expect(s.factory).not.toHaveBeenCalled();
+});
+test('CLI SIGINT bridge cancels private preparation and removes its handler',async()=>{
+  const s=await authorizedSetup();
+  const code=await s.invoke('prepare',{fileProbe:async(...args)=>{s.events.emit('SIGINT');return s.ports.fileProbe!(...args);}});
+  expect(code).toBe(3);expect(s.factory).not.toHaveBeenCalled();expect(s.events.listenerCount('SIGINT')).toBe(0);
+});
+test('SIGINT in fake active request retains lease and once marker, with no second GET',async()=>{
+  const s=await authorizedSetup();expect(await s.invoke('prepare')).toBe(2);await s.release();let calls=0;
+  expect(await s.invoke('run',{transportFactory:()=>async()=>{calls++;s.events.emit('SIGINT');return new Promise(()=>{});}})).toBe(1);
+  expect(calls).toBe(1);expect(await readdir(s.privateRoot)).toContain('run-once.json');
+  expect(await readdir(path.join(s.privateRoot,'control'))).toContain('musicbrainz.lease');expect(s.events.listenerCount('SIGINT')).toBe(0);
+});
+test('GET budget rejects a third attempt before the fake port',async()=>{
+  const s=await setup(),port=boundedGetTrial(s.port),plan=exactRequest(s.f.identity.id),signal=new AbortController().signal;
+  await port(plan,signal);await port(plan,signal);await expect(port(plan,signal)).rejects.toThrow('budget');expect(s.calls).toHaveLength(2);
+});
+test.each(['metadata-authorized-prepare','metadata-authorized-run'])('built %s rejects private invalid input without echo',async command=>{
+  const r=await runProcess({executable:process.execPath,args:[path.resolve('dist/cli.js'),command,'--settings','invented-private'],timeoutMs:5000});
+  expect(r.code).toBe(1);expect(r.stdout+r.stderr).not.toContain('invented-private');expect(r.stdout).toContain('failed');
+});
+test('canceled preparation session cannot be released if its preparation evidence failed',async()=>{
+  const s=await authorizedSetup(),original=MetadataJob.prototype.save;
+  const spy=vi.spyOn(MetadataJob.prototype,'save').mockImplementation(async function(this:MetadataJob,name,value){await original.call(this,name,value);if(name==='prepared.json')s.events.emit('SIGINT');});
+  try{expect(await s.invoke('prepare')).toBe(3);}finally{spy.mockRestore();}
+  await s.release();expect(await s.invoke('run')).toBe(1);expect(s.factory).not.toHaveBeenCalled();
+});
+test('parent deadline is failed rather than a user-cancel success',async()=>{
+  const s=await authorizedSetup(),controller=new AbortController();controller.abort('deadline');
+  expect(await s.invoke('prepare',{signal:controller.signal})).toBe(1);expect(s.events.listenerCount('SIGINT')).toBe(0);
 });

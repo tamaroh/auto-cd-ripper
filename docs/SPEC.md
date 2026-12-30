@@ -133,6 +133,14 @@ Recheck inputs after rate waiting and immediately before transport; store each f
 
 Provide private request preparation from pinned manifests as a tested entrypoint, but keep normal metadata-prepare and metadata CLI disabled before input/network access. check/build and 350 tests pass (32 new); actual lookups, existing real-input reads and tag tests remain unperformed. [Next decision and operating contract](PHASE3-LIVE-LOOKUP-GATES.md) lists actual root/ACL approval, reviewed CLI/SIGINT wiring and explicit minimal real-input/GET permission. Policy A/not-run/review-required/no publication remain unchanged.
 
+### 7.4 A-authorized private preparation and reviewer-held trial
+
+On 2026-12-30 08:48 JST, the user explicitly approved ACL restriction on a new local log-only root and a single same-disc MusicBrainz trial of at most two fixed GETs, without audio/hash/CRC/path/log transmission. Dot reviewed 3ea8854 and required this update to stop before GETs. Only the newly created LocalAppData root's ACL was changed; root/child-directory/empty-file and actual session/request privacy checks passed. Source/validation manifests and current 11-track hashes/TOC match the retained independent checks; actual preparation succeeds with originals unchanged and no redecode.
+
+Generic metadata commands remain sealed. Scoped authorized-prepare/run require pinned private settings in the one configured root, current owner/file ACL checks and exact scope/source binding. Run additionally needs a private reviewer release bound to session hash and creates a durable once marker before transport. No retry or third GET is allowed. SIGINT bridges to AbortSignal; deadline remains a failure and uncertain activity retains recovery state. This is a local workflow gate, not a signature/authentication system against the owner/administrator.
+
+check/build/366 tests pass, 16 additional. Actual GET count is zero, release and run-once markers absent. [Preparation result and operating contract](PHASE3-AUTHORIZED-PREPARATION.md) define the next short reviewer check and already-approved trial. No further human approval is needed unless scope/conditions change; no live GET in this update. Quality A/fresh AR/CTDB not-run/review-required/no publication and all later-phase restrictions remain unchanged.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.

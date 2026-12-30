@@ -1,7 +1,7 @@
 import {mkdir,readdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {expect,test,vi} from 'vitest';
-import {DedicatedRoot,rootEvidence,windowsRootProbe} from '../src/metadata/root-policy.js';
+import {DedicatedRoot,rootEvidence,windowsRootProbe,windowsFileProbe} from '../src/metadata/root-policy.js';
 import {MusicBrainzLease} from '../src/metadata/private-store.js';
 import {normalProcess,temp} from './helpers.js';
 const approved={version:1,windows:true,fixedNtfs:true,ownerCurrent:true,privateDacl:true,userFullInheritance:true,ancestorsPlain:true};
@@ -55,4 +55,15 @@ test('small forward wall correction cannot shorten monotonic same-lease rate wai
   await lease.cooldown(Date.now()+1100);const at=performance.now(),spy=vi.spyOn(Date,'now').mockImplementation(()=>original()+200);
   try{await lease.reserve(new AbortController().signal);expect(performance.now()-at).toBeGreaterThanOrEqual(1000);}finally{spy.mockRestore();}
   await lease.release();
+});
+
+test('file privacy probe uses read-only file ACL and applicable FullControl without propagating directory flags',async()=>{
+  const root=await temp(),file=path.join(root,'empty');await writeFile(file,'');let checked=false;
+  const probe=windowsFileProbe(async options=>{
+    const script=Buffer.from(options.args.at(-1)!,'base64').toString('utf16le');
+    expect(script).toContain('$fileMode=$true');expect(script).toContain('[IO.File]::GetAccessControl($target)');expect(script).not.toContain('SetAccessControl');checked=true;
+    return {...normalProcess,stdout:JSON.stringify(approved)};
+  });
+  if(process.platform==='win32'){expect(await probe(file,new AbortController().signal)).toEqual(approved);expect(checked).toBe(true);}
+  else await expect(probe(file,new AbortController().signal)).rejects.toThrow('Windows');
 });

@@ -24,7 +24,7 @@ export function rootEvidence(value:unknown):RootEvidence {
 }
 
 /** Read-only: returns booleans only, never owner names, SIDs, ACL text or path. */
-export function windowsRootProbe(runner:ProcessRunner=runProcess):RootProbe {
+function windowsPathProbe(runner:ProcessRunner,fileMode:boolean):RootProbe {
   return async(root,signal)=>{
     if(process.platform!=='win32')throw new Error('Windows root inspection required');
     await plain(root);
@@ -34,10 +34,11 @@ $ProgressPreference='SilentlyContinue'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 try {
   $target='${literal}'
+  $fileMode=${fileMode?'$true':'$false'}
   $stage='identity'
   $identity=[Security.Principal.WindowsIdentity]::GetCurrent().User
   $stage='acl'
-  $security=[IO.Directory]::GetAccessControl($target)
+  $security=if($fileMode){[IO.File]::GetAccessControl($target)}else{[IO.Directory]::GetAccessControl($target)}
   $stage='owner'
   $owner=$security.GetOwner([Security.Principal.SecurityIdentifier])
   $stage='descriptor'
@@ -49,13 +50,13 @@ try {
     if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback -or $ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessAllowed) {$private=$false;continue}
     $rootAclSid=$ace.SecurityIdentifier.Value
     if($rootAclSid -ne $identity.Value -and $rootAclSid -ne 'S-1-5-18' -and $rootAclSid -ne 'S-1-5-32-544') {$private=$false}
-    if($rootAclSid -eq $identity.Value -and ($ace.AccessMask -band 2032127) -eq 2032127 -and ([int]$ace.AceFlags -band 3) -eq 3 -and ([int]$ace.AceFlags -band 12) -eq 0) {$inherits=$true}
+    if($rootAclSid -eq $identity.Value -and ($ace.AccessMask -band 2032127) -eq 2032127 -and (($fileMode -and ([int]$ace.AceFlags -band 8) -eq 0) -or (-not $fileMode -and ([int]$ace.AceFlags -band 3) -eq 3 -and ([int]$ace.AceFlags -band 12) -eq 0))) {$inherits=$true}
   }
   $plain=$true
   $stage='ancestors'
-  $cursor=New-Object IO.DirectoryInfo($target)
+  $cursor=if($fileMode){New-Object IO.FileInfo($target)}else{New-Object IO.DirectoryInfo($target)}
   if(-not $cursor.Exists) {$plain=$false}
-  while($null -ne $cursor) {if(($cursor.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {$plain=$false};$cursor=$cursor.Parent}
+  while($null -ne $cursor) {if(($cursor.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {$plain=$false};$cursor=if($cursor -is [IO.FileInfo]){$cursor.Directory}else{$cursor.Parent}}
   $stage='drive'
   $drive=New-Object IO.DriveInfo([IO.Path]::GetPathRoot($target))
   [ordered]@{version=1;windows=$true;fixedNtfs=($drive.DriveType -eq [IO.DriveType]::Fixed -and $drive.DriveFormat -eq 'NTFS');ownerCurrent=($owner.Value -eq $identity.Value);privateDacl=[bool]$private;userFullInheritance=[bool]$inherits;ancestorsPlain=[bool]$plain}|ConvertTo-Json -Compress
@@ -77,6 +78,9 @@ try {
     try{return observation(JSON.parse(result.stdout.replace(/^\uFEFF/,'')));}catch{throw new Error('Root inspection unavailable');}
   };
 }
+export function windowsRootProbe(runner:ProcessRunner=runProcess):RootProbe{return windowsPathProbe(runner,false);}
+/** For a file, userFullInheritance means inherited/applicable current-user FullControl, not propagating flags. */
+export function windowsFileProbe(runner:ProcessRunner=runProcess):RootProbe{return windowsPathProbe(runner,true);}
 
 /** Root is an application/reviewer configuration, never selected by CLI/environment. */
 export class DedicatedRoot {
