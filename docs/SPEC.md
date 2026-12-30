@@ -161,6 +161,14 @@ Retain old failure/approval/once/claim/lease/journal hashes and historical wire 
 
 An injected-only journal protocol exclusively reserves the parent's one successor first, then appends the new individual approval and final receipt, rechecking context between awaits. No delete/replace/reset operation exists. Crash/partial/late writes leave occupied slots and cannot authorize execution; competing approvals cannot obtain two successors. All records explicitly have executable=false. This is neither an execution token nor a way to bypass the existing MusicBrainz lease. Native attestation/journaling, recovery reconciliation and runner integration need separate review/implementation and new real-trial authorization. Normal CLI remains sealed and the actual consumed trial is untouched. [Design and concrete blockers](PHASE3-RECOVERY-CONTRACT.md).
 
+### 7.8 Independent copy-only tagging slice (synthetic fixtures only)
+
+Replay exact TOC/lookup/release resolution and require explicit adoption of the one release ID and medium number. Map the adopted album/title/display artist credits, album artist, track/disc numbers and totals and distinct release/recording/release-track/artist MBIDs to UTF-8 Vorbis comments. Preserve names/join phrases without fallback or filename rewriting. Separate explicit flat Windows basenames and case/NFC collision/path-length checks; full library hierarchy remains deferred.
+
+Require pinned source files and existing official tools/runtime, full independent original decode/PCM MD5/44.1kHz-16bit-stereo/TOC length, fresh separate staging and exclusive copy with partial preservation. Only the new copy is passed to metaflac's writing operations. Read back bounded strict UTF-8 fields and compare the complete multiset, independently decode the tagged copy and match its PCM to the original, recheck all original/output snapshots and exact output inventory at the final gate. Existing/partial output jobs are never adopted, overwritten or removed. Errors/unknown owned processes/cancel retain outputs/logs and override any provisional result.
+
+Only fixture-injected ports are available; normal tag command returns disabled before reads. This does not accept real metadata receipts, open old evidence or query services. Fixture root privacy is a fake proof; no real-root/ACL or real-audio tagging validation is claimed. Quality A, fresh AR/CTDB not-run, review-required/no publication and recovery blockers remain unchanged. [Tagging fixture evidence and limits](PHASE3-TAGGING-FIXTURE.md).
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.

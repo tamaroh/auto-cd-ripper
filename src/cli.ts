@@ -30,6 +30,7 @@ const help = `auto-cd-ripper (Phase 2 manual CLI)
                                   sealed during offline deadline review; no private input access
   metadata-authorized-run --settings FILE --settings-sha256 HASH
                                   sealed during offline deadline review; no native lookup
+  tag                             sealed pending review; fixture-injected copy/tag slice only
 
 Ctrl+C:
   rip: first Ctrl+C finishes the current track; second forces only the owned process.
@@ -59,6 +60,7 @@ const interrupt = (unit: 'track' | 'file'): void => {
 async function main(args: string[]): Promise<number> {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === 'help') { process.stdout.write(help); return 0; }
+  if (command === 'tag') {process.stdout.write(JSON.stringify({kind:'tagging',status:'disabled-pending-review',publicationImplemented:false})+'\n');return 1;}
   if (command === 'metadata') return metadataMain(rest);
   if (command === 'metadata-prepare') return prepareMetadataMain(rest);
   if (command === 'metadata-authorized-prepare'||command==='metadata-authorized-run')

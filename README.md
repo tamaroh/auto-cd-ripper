@@ -2,7 +2,7 @@
 
 Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。**Phase 2を承認・マージ済み、Phase 3の最初の小さい実装をdraftレビューへ提出する段階**です。本人は2026-12-29に外部DB照合を延期するPhase 2選択肢Aを承認し、21:25 JST頃にPR #3のマージとPhase 3開始を別途承認しました。[Phase 2受入記録と残件](docs/PHASE2-CLOSEOUT.md)を参照。
 
-**現在：明示的な復旧契約をオフラインでレビュー待ち。** [期限分離](docs/PHASE3-DEADLINE-SEPARATION.md)の後、停止証明・cooldown・新しい個別承認がそろった場合だけ、旧証拠を残して後継予約／承認／receiptを追記する[非実行の契約とfake回帰](docs/PHASE3-RECOVERY-CONTRACT.md)を追加しました。実停止確認・保存アダプターは未実装、新しい実試行は未承認です。通常metadata系CLIはauthorized-prepare/runも含め封印を維持。実private root・過去証拠・元11曲に触れず、追加GETもありません。以前の消費済み・復旧状態と原因未確定を維持します。以下は各段階の履歴です。
+**現在：合成非音楽FLACでcopy-onlyタグ付けをレビュー待ち。** 架空の厳密解決済みmetadataを明示採用し、別stagingのコピーへタグを書き、UTF-8読戻しと前後の全デコード／PCM MD5／TOC長／元hash不変を確認します。[タグfixture設計・検証・制限](docs/PHASE3-TAGGING-FIXTURE.md)。既存公式FLACツールを再利用し、追加依存なし。通常`tag`とmetadata系CLIは封印を維持し、実音声へタグを書いていません。[復旧契約](docs/PHASE3-RECOVERY-CONTRACT.md)のnative停止証明・世代管理は未実装、実照会も保留のままです。実private root・旧証拠・元11曲に触れず、消費済み状態と原因未確定を維持します。以下は各段階の履歴です。
 
 今回のPhase 3は、独立TOCからMusicBrainz Disc IDを計算し、架空のAPI応答から候補を厳格に判定する内部APIまでです。日本語・artist credits・複数discを保持し、曖昧・欠落・危険なWindows名は保留します。実サービスへの照会、実音声の読取り、カバー取得、タグ書込みはまだ行いません。[設計・一次資料・再現テスト・未検証点](docs/PHASE3-METADATA-SLICE.md)を参照。check/buildと242テストが合格しました。メタデータが一意でもAR/CTDB not-run、総合review-required、公開不可は変わりません。
 
