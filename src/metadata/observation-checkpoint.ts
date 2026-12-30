@@ -43,7 +43,7 @@ async function inspect(root:string,b:ObservationBinding,p:ObservationPorts,signa
   await step(signal,()=>p.guard(root,signal));await plain(root);pin(b.requestSHA256);pin(b.sourceBindingPin);
   const relative=path.relative(root,b.requestFile).split(path.sep).join('/');
   if(!b.manifest.files.some(f=>f.file===relative&&f.sha256===b.requestSHA256)||relative.startsWith('../')||path.isAbsolute(relative))throw Error('Fixed in-root request required');
-  const current=await scanLegacy(root,b.manifest.roles,signal,false,true);
+  const current=await scanLegacy(root,b.manifest.roles,signal,false,true,true);
   if(!same(current,b.manifest))throw Error('Observed legacy inventory changed');
   const input=await bindInput(b.requestFile,b.requestSHA256,signal);
   if(digest(JSON.stringify(input.files))!==b.sourceBindingPin)throw Error('Independent source binding changed');

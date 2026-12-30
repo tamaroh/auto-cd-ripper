@@ -10,6 +10,8 @@ import {LEGACY_HEAD,CHECKPOINT_FILE,importLegacy,prepareInitialCheckpoint,readIn
 import {windowsInitialBootProbe,proveRestart,type BootObservation} from '../src/metadata/restart-proof.js';
 import {exactRequest} from '../src/metadata/http.js';
 import {outcome} from '../src/metadata/resolve.js';
+import {OBSERVATION_CHECKPOINT} from '../src/metadata/observation-checkpoint.js';
+import {OBSERVATION_RECEIPT} from '../src/metadata/observation-wrapper.js';
 
 const signal=()=>new AbortController().signal;
 async function legacyFixture(){
@@ -72,6 +74,14 @@ test('imports exact 11-track legacy role/binding structure and appends only a no
   expect(proveRestart({...f.boot(),bootMs:p.observedMs+1000,observedMs:p.observedMs+101000,uptimeMs:100000,startRecord:20,bootRecord:21,priorStartRecord:p.startRecord,priorStartMs:p.bootMs},p,p.inventoryPin)).toEqual({priorBootStopped:true,writesDurable:false});
   await expect(prepareInitialCheckpoint(f.root,f.trust,{guard:f.guard,observeInitial:async()=>f.boot()},signal())).rejects.toThrow('retained');
 });
+test('wrapper import excludes only its two new artifacts and still detects legacy/unknown inventory changes',async()=>{
+  const f=await legacyFixture(),before=await importLegacy(f.root,f.trust,f.guard,signal());
+  await writeFile(path.join(f.root,OBSERVATION_CHECKPOINT),'{}');await writeFile(path.join(f.root,OBSERVATION_RECEIPT),'{}');
+  expect((await importLegacy(f.root,f.trust,f.guard,signal(),false,true)).manifest).toEqual(before.manifest);
+  expect((await importLegacy(f.root,f.trust,f.guard,signal())).legacyEvidencePin).not.toBe(before.legacyEvidencePin);
+  await writeFile(path.join(f.root,'unknown.json'),'{}');expect((await importLegacy(f.root,f.trust,f.guard,signal(),false,true)).legacyEvidencePin).not.toBe(before.legacyEvidencePin);
+  await f.mutate('control/musicbrainz.lease',r=>{r.pid=-1;});await expect(importLegacy(f.root,f.trust,f.guard,signal(),false,true)).rejects.toThrow();
+},10000);
 test.each(['controller-extra','ended-incomplete','approval-pin','once-pin','claim-mix','source-mix','unknown-version','unknown-result','stopped-controller'])('legacy schema refuses %s before any checkpoint is written',async kind=>{
   const f=await legacyFixture();
   if(kind==='controller-extra')await f.mutate('trial-controller.json',r=>r.trialId='invented');

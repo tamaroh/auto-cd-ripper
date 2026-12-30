@@ -24,7 +24,7 @@ async function snapshot(file:string,signal:AbortSignal):Promise<FileSnapshot>{
   signal.throwIfAborted();return {file,sha256,bytes:Number(b.size),device:String(b.dev),inode:String(b.ino),modified:String(b.mtimeNs),changed:String(b.ctimeNs)};
 }
 /** Read-only complete record inventory; caller's reviewed manifest is the authority, never this current scan alone. */
-export async function scanLegacy(root:string,rolePaths:Record<Roles,string>,signal:AbortSignal,excludeCheckpoint=false,excludeObservationCheckpoint=false):Promise<LegacyManifest> {
+export async function scanLegacy(root:string,rolePaths:Record<Roles,string>,signal:AbortSignal,excludeCheckpoint=false,excludeObservationCheckpoint=false,excludeObservationReceipt=false):Promise<LegacyManifest> {
   if(!same(Object.keys(rolePaths).sort(),[...roles].sort())||componentCollisions(Object.values(rolePaths)))throw Error('Complete unique role map required');
   Object.values(rolePaths).forEach(relative);const canonical=await plain(root),identity=await rootPin(canonical),files:FileSnapshot[]=[],directories:{path:string;identity:string}[]=[];
   async function walk(dir:string,depth:number):Promise<void>{
@@ -33,6 +33,7 @@ export async function scanLegacy(root:string,rolePaths:Record<Roles,string>,sign
       if(dir===canonical&&n===journalName)continue;
       if(dir===canonical&&excludeCheckpoint&&n==='boot-checkpoint-v1.json')continue;
       if(dir===canonical&&excludeObservationCheckpoint&&n==='observation-checkpoint-v1.json')continue;
+      if(dir===canonical&&excludeObservationReceipt&&n==='observation-checkpoint-receipt-v1.json')continue;
       const file=path.join(dir,n),s=await lstat(await plain(file));
       if(s.isDirectory()){
         const d=await lstat(file,{bigint:true});directories.push({path:path.relative(canonical,file).split(path.sep).join('/'),identity:digest(JSON.stringify([String(d.dev),String(d.ino),String(d.mtimeNs),String(d.ctimeNs)]))});

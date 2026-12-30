@@ -1,5 +1,7 @@
 # 現在の観測checkpoint＋後日の完全Restart（offline）
 
+**次slice：** [固定wrapper＋独立receipt一件](PHASE3-OBSERVATION-FIXED-WRAPPER.md)をofflineで追加。pin保持と限定owner確認のsourceを接続した。以下のwrapper未接続は本slice時点の履歴で、実値/private copyはまだ未作成、live入口は現在も封印。
+
 既存のconservative successor分岐5向けの、最小の新しい観測checkpoint。**旧trialが観測bootに属した、旧clockが正常だった、とは証明しない。** 証明する境界は「checkpointを観測した時点以前のlocal owner」であり、旧unknown/history/lease/once/claimは維持する。今回のsource/test/docsは架空データのみ。実読取り結果・実ログ・個別pin/path/boot情報をこのPRへ追加していない。
 
 ## 実装したもの

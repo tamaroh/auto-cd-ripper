@@ -23,7 +23,7 @@ async function json(file:string,signal:AbortSignal):Promise<Record<string,unknow
   return value as Record<string,unknown>|unknown[];
 }
 /** Exact failed-once bcac8f3 layout only. No trialId/timestamps are invented inside legacy records. */
-export async function importLegacy(root:string,trust:LegacyTrust,guard:ReadOnlyRootGuard,signal:AbortSignal,withCheckpoint=false):Promise<ImportedLegacy>{
+export async function importLegacy(root:string,trust:LegacyTrust,guard:ReadOnlyRootGuard,signal:AbortSignal,withCheckpoint=false,withObservationArtifacts=false):Promise<ImportedLegacy>{
   schema(trust,['rootPin','sessionSHA256','requestSHA256']);Object.values(trust).forEach(hash);signal.throwIfAborted();await guard(root,signal);await plain(root);
   const rootNames=await readdir(root);
   if(rootNames.includes('trial-controller-stopped.json'))throw Error('Stopped/partial controller requires separate review');
@@ -81,7 +81,7 @@ export async function importLegacy(root:string,trust:LegacyTrust,guard:ReadOnlyR
   const result=schema(await read(job+'/result.json'),['kind','status','candidateStatus','sourceUnchanged','external','ctdb','publicationImplemented']);
   if(result.kind!=='metadata'||result.status!=='failed'||result.candidateStatus!=='unavailable'||result.sourceUnchanged!==true||result.external!=='not-run'||result.ctdb!=='not-run'||result.publicationImplemented!==false)throw Error('Unsupported legacy result');
   const roles={controller:'trial-controller.json',ended:'trial-native-process.json',approval:'review-release.json',once:'run-once.json',claim,lease:'control/musicbrainz.lease',source:'trial-preflight.json',request:relative,rate:'control/rate.json'};
-  const manifest=await scanLegacy(root,roles,signal,withCheckpoint);if(manifest.rootPin!==trust.rootPin)throw Error('Fixed root pin mismatch');
+  const manifest=await scanLegacy(root,roles,signal,withCheckpoint,withObservationArtifacts,withObservationArtifacts);if(manifest.rootPin!==trust.rootPin)throw Error('Fixed root pin mismatch');
   await assertUnchanged(bound,signal);await guard(root,signal);
   const time=(name:string)=>Number(BigInt(manifest.files.find(f=>f.file===name)!.modified)/1_000_000n);
   return {manifest,bound,controllerMs:time(roles.controller),endedMs:time(roles.ended),legacyEvidencePin:manifestPin(manifest),rateNotBefore:Number(rate.notBefore),history:{wire:'unknown',http:'unknown',clock:'unknown',wireUpperBound:1,retryAfterBoundKnown:false}};
