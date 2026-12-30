@@ -1,6 +1,20 @@
 # auto-cd-ripper
 
-Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。**Phase 2のローカルCLI受入基準を達成し、draft PRの最終レビュー待ち**です。本人は2026-12-29に、外部DB照合を延期してローカル検査とチェックサム計算でPhase 2を区切る選択肢Aを承認しました。[受入記録と残件](docs/PHASE2-CLOSEOUT.md)を参照。
+Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。**Phase 2を承認・マージ済み、Phase 3の最初の小さい実装をdraftレビューへ提出する段階**です。本人は2026-12-29に外部DB照合を延期するPhase 2選択肢Aを承認し、21:25 JST頃にPR #3のマージとPhase 3開始を別途承認しました。[Phase 2受入記録と残件](docs/PHASE2-CLOSEOUT.md)を参照。
+
+**現在：[固定観測wrapperと独立receipt](docs/PHASE3-OBSERVATION-FIXED-WRAPPER.md)をoffline実装し、レビュー待ち。** 固定plan/code pinとcapture一回の排他、新checkpoint pinのprivate保管、Restart後のread-only対照と限定owner確認を接続しました。公開launcherは未設定で無効、実値は未設定・実操作なし。check/build/672テスト合格。filled対象/private copyの保護と限定承認が必要で、GETや新1時間待機には進みません。以下は履歴です。
+
+今回のPhase 3は、独立TOCからMusicBrainz Disc IDを計算し、架空のAPI応答から候補を厳格に判定する内部APIまでです。日本語・artist credits・複数discを保持し、曖昧・欠落・危険なWindows名は保留します。実サービスへの照会、実音声の読取り、カバー取得、タグ書込みはまだ行いません。[設計・一次資料・再現テスト・未検証点](docs/PHASE3-METADATA-SLICE.md)を参照。check/buildと242テストが合格しました。メタデータが一意でもAR/CTDB not-run、総合review-required、公開不可は変わりません。
+
+PR #4の初回レビュー後、固定MusicBrainz GET専用のNode HTTPS transportを追加しました。[送信条件・閉鎖確認・注入テスト](docs/PHASE3-HTTPS-TRANSPORT.md)を参照。CLI／jobへの接続と実照会は別sliceです。実通信なしの追加46件を含むcheck/build／288テストが合格しました。実TLSやMusicBrainz接続の実証ではありません。
+
+2026-12-30の次sliceでは、元jobと独立検証jobを明示hashで結び、新規private metadata jobに候補・応答を保存する入口を追加しました。[入力契約・保全・共有lease・制約](docs/PHASE3-METADATA-JOB.md)を参照。通常の`metadata`コマンドは**レビュー待ちで無効**で、入力やネットワークへ触れる前にexit 1を返します。注入fakeを使う同じ入口の30テストを追加し、check/build／318テスト合格。既存実音声・実通信は使用していません。
+
+f0b46ddのレビュー後、固定専用rootのread-only Windows検査、単調時計とlease保持、各responseの先行耐久保存、receiptの完全性・候補再計算、private request準備を追加しました。[実照会前ゲートと具体的な次の条件](docs/PHASE3-LIVE-LOOKUP-GATES.md)を参照。check/build／350テスト合格。新規空テストrootは厳格DACL条件を満たさず**拒否**され、ACLは変更していません。`metadata-prepare`も通常CLIでは無効。実照会はまだ承認・実行していません。
+
+その後、本人が08:48 JSTに限定試験Aを承認。**新規LocalAppData rootだけ**のACLを限定し、root／子dir／空fileの秘密性を確認しました。許可済み11曲の原本不変・hash/manifest/TOC照合とprivate request準備も完了。[承認済み準備結果と一度だけの入口](docs/PHASE3-AUTHORIZED-PREPARATION.md)を参照。check/build／366テスト合格。SIGINTと最大2 GETのscoped CLIを追加していますが、review-token未作成で保持中。実GETは0件のまま、Dotの短いレビュー待ちです。
+
+bcac8f3レビューと本人のこのチャットでの直接承認後、一度だけbuilt CLIを起動しました。[実測結果](docs/PHASE3-FIRST-LOOKUP-RESULT.md)：最初のrequest処理が5秒期限で停止、HTTP status／候補は未取得、exit 1。実送信件数は不明（上限1 GET）、原本不変。証拠・once状態・recovery leaseを保全し、再試行せず停止しています。コードは変更せず、前回366テストを今回の実通信合格と扱いません。
 
 最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
