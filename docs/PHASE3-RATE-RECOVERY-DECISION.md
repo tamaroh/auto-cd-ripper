@@ -1,5 +1,7 @@
 # Phase 3：rate/Retry-Afterと旧照会の判断
 
+**新policy案のoffline実装：** [保守的新規試行](PHASE3-CONSERVATIVE-SUCCESSOR.md)。旧unknownを永久禁止のAPI規則とはせず、停止/既知制限/1時間monotonic待機/残余riskの独立承認を満たす別経路を追加した。1時間で未知headerが満たされたと証明するものではない。実runnerは未開放、既知制限の迂回や旧履歴変更なし。以下は厳格な旧経路の判断。
+
 **更新：** [30秒HTTP予算と現実的な次回照会の最小条件](PHASE3-MUSICBRAINZ-30S-REVIEW.md)。本人の自動metadata MVPを優先するが、旧unknown/markerは維持。次回の残余unknownリスクと個別承認・停止/履歴/pin確認を整理した設計であり、実復旧/GETは未開放。以下は従来の保守的判断と根拠。
 
 c65e3c5レビュー後、公式公開文書だけを確認。API・Disc ID照会や運営への問い合わせはしていない。結論は**現実装の旧照会復旧を保留し、今は再起動を求めない**。旧wire/HTTP/clock unknown、消費済み承認・lease/once/claimは変更しない。

@@ -50,6 +50,14 @@ export async function scanLegacy(root:string,rolePaths:Record<Roles,string>,sign
   return {rootPin:identity,directories,files,roles:{...rolePaths},sourcePin:get('source'),requestPin:get('request')};
 }
 export const manifestPin=(m:LegacyManifest):string=>digest(JSON.stringify(m));
+/** Migration sidecar IDs derived from reviewed bytes, NEVER claimed to have existed in legacy records. */
+export function legacyRecoveryIds(m:LegacyManifest):{parentTrialId:string;oldApprovalId:string}{
+  pin(m.rootPin);
+  const rolePin=(role:'controller'|'approval')=>{const f=m.files.find(f=>f.file===m.roles[role]);if(!f)throw Error('Legacy identity missing');pin(f.sha256);return f.sha256;};
+  return {parentTrialId:digest(JSON.stringify(['bcac8f3-parent',m.rootPin,rolePin('controller')])).slice(0,32),
+    oldApprovalId:digest(JSON.stringify(['bcac8f3-approval',m.rootPin,rolePin('approval')])).slice(0,32)};
+}
+export const legacyConsentPin=(a:SuccessorConsent):string=>digest(JSON.stringify(a));
 async function finiteJson(file:string,signal:AbortSignal):Promise<unknown>{
   await plain(file);const s=await lstat(file);if(!s.isFile()||s.size<=0||s.size>262144)throw Error('Incomplete journal record');
   const a=await snapshot(file,signal),value=strictJson(await readFile(file,{signal}));if(!same(a,await snapshot(file,signal)))throw Error('Journal record changed');return value;
@@ -90,6 +98,14 @@ export class NativeRecoveryJournal {
     signal.throwIfAborted();if(!same(value,await finiteJson(path.join(this.root,journalName,name),signal)))throw Error('Journal readback mismatch');
   }
   async prepare(consent:SuccessorConsent,signal:AbortSignal):Promise<unknown>{
+    return this.prepareBound(consent,signal,false);
+  }
+  /** Known failed bcac8f3 schema only; importLegacy/stop/policy proof is still mandatory in the reviewed guard. */
+  async prepareLegacy(consent:SuccessorConsent,reviewedConsentPin:string,signal:AbortSignal):Promise<unknown>{
+    pin(reviewedConsentPin);if(legacyConsentPin(consent)!==reviewedConsentPin)throw Error('Reviewed full legacy consent pin mismatch');
+    return this.prepareBound(consent,signal,true);
+  }
+  private async prepareBound(consent:SuccessorConsent,signal:AbortSignal,legacyMode:boolean):Promise<unknown>{
     const a=structuredClone(consent);id(a.approvalId);id(a.trialId);id(a.parentTrialId);pin(a.manifestPin);pin(a.reviewPin);
     if(Object.keys(a).sort().join()!==['approvalId','trialId','parentTrialId','manifestPin','reviewPin','userApproved','reviewed','maxGets','scope','issuedAtMs','expiresAtMs'].sort().join()||
       a.userApproved!==true||a.reviewed!==true||a.maxGets!==2||a.trialId===a.parentTrialId||a.manifestPin!==manifestPin(this.expected))throw Error('New individual consent not bound');
@@ -97,7 +113,14 @@ export class NativeRecoveryJournal {
     await this.check(signal);
     const legacy=await finiteJson(path.join(this.root,this.expected.roles.controller),signal) as Record<string,unknown>;
     const oldApproval=await finiteJson(path.join(this.root,this.expected.roles.approval),signal) as Record<string,unknown>;
-    if(legacy.trialId!==a.parentTrialId||a.approvalId===oldApproval.approvalId)throw Error('Legacy lineage/approval mismatch');
+    if(legacyMode){
+      if(Object.keys(legacy).sort().join()!==['version','reviewedHead','scope','sessionSHA256','maxGets'].sort().join()||
+        Object.keys(oldApproval).sort().join()!==['version','scope','sessionSHA256','reviewed','maxGets'].sort().join()||legacy.version!==1||oldApproval.version!==1||
+        legacy.reviewedHead!=='bcac8f3c631f8e470932363bf3a445b0a47d5000'||legacy.scope!=='musicbrainz-same-disc-once'||oldApproval.scope!==legacy.scope||
+        oldApproval.reviewed!==true||legacy.maxGets!==2||oldApproval.maxGets!==2||oldApproval.sessionSHA256!==legacy.sessionSHA256)throw Error('Unsupported legacy lineage schema');
+      pin(legacy.sessionSHA256);const ids=legacyRecoveryIds(this.expected);
+      if(a.parentTrialId!==ids.parentTrialId||a.approvalId===ids.oldApprovalId)throw Error('Legacy migration lineage/approval mismatch');
+    }else if(legacy.trialId!==a.parentTrialId||a.approvalId===oldApproval.approvalId)throw Error('Legacy lineage/approval mismatch');
     const gate={version:1,kind:'prepared-successor-gate',executable:false,consent:a};
     await this.append('gate.json',gate,signal);await this.check(signal);this.consentTime(a); // Root-global fixed exclusive slot, before approval.
     await this.append('approval.json',{version:1,kind:'new-individual-consent',executable:false,consent:a},signal);await this.check(signal);this.consentTime(a);

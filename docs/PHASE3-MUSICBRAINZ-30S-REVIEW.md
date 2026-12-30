@@ -1,5 +1,7 @@
 # MusicBrainz：30秒HTTP予算と次回実照会の条件
 
+**次slice：** [既存contract/gateによる保守的新規試行policy](PHASE3-CONSERVATIVE-SUCCESSOR.md)をoffline追加。旧unknown/marker不変、全outputは非実行。次に必要なread-only範囲とcheckpoint-dependent分岐を整理した。以下の「未実装」はこの30秒slice時点の履歴であり、実照会入口は現在も封印。
+
 本人の「自動でアルバム情報を取得できるMVP」を優先したoffline slice。公開の公式文書だけを確認し、Disc ID照会やAPI実行はしない。旧MusicBrainz・タグ試験のroot/source/record/plan/evidence/lease/once/claim、既存controller/launcherには触れず、再実行しない。通常CLIは封印。
 
 ## 期限とfake検証
