@@ -1,6 +1,6 @@
 # 手動タグ：一度の限定試験に向けた準備
 
-**review用sourceだけ。実行・実データの準備は未実施。** 通常CLIは封印し、`manual-trial.ts`にも起動コードやネット接続を置かない。旧MusicBrainz試行の復旧、消費済み承認、lease/once/claimとは独立し、それらを読取り・更新しない。
+**最新：本人の直接許可を得て[実準備が完了](PHASE3-MANUAL-PREPARATION-STATUS.md)、launcherは未実行・Dotレビュー待ち。** 以下は8863d78時点のsource設計と承認案を含む履歴。実準備ではread-only照合と新規tag-only private record/plan/launcher作成までを実施し、コピー・タグ・once消費をしていない。 通常CLIは封印し、`manual-trial.ts`にも起動コードやネット接続を置かない。旧MusicBrainz試行の復旧、消費済み承認、lease/once/claimとは独立し、それらを読取り・更新しない。
 
 ## 固定するもの
 

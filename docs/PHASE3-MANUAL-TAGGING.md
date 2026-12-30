@@ -1,5 +1,7 @@
 # Phase 3：ローカル手動metadataのcopy-only fallback
 
+**最新状態：** [実準備の非識別結果](PHASE3-MANUAL-PREPARATION-STATUS.md)。本人の直接許可後、同じ11曲のread-only照合・新規tag-only rootと固定private record/plan/launcher準備を完了。実タグ/copy/launcher起動/once消費は未実施、Dotレビュー待ち。以下のfixture限定記述は実準備前の実装・テスト履歴。
+
 旧照会の復旧と独立した最小経路。本人が確認した一つのローカルJSON recordから**新しいコピーだけ**にタグを書く。MusicBrainz exact一致ではなく、provenance=manual-review、MusicBrainz=not-run。MBIDの入力欄/タグはなく、候補や名前を捏造・補完しない。現在は架空recordと新規silence FLAC/test rootの結合試験のみで、実音声/実metadataは未使用、通常manual-tag/tag/metadata CLIも封印。
 
 ## 最小UX
