@@ -2,7 +2,7 @@
 
 Dell DW316でCDをFLACへ取り込むWindowsネイティブのプロジェクト。**Phase 2を承認・マージ済み、Phase 3の最初の小さい実装をdraftレビューへ提出する段階**です。本人は2026-12-29に外部DB照合を延期するPhase 2選択肢Aを承認し、21:25 JST頃にPR #3のマージとPhase 3開始を別途承認しました。[Phase 2受入記録と残件](docs/PHASE2-CLOSEOUT.md)を参照。
 
-**現在：通常再起動前のcheckpoint準備をレビュー待ち。** [実legacy schemaのimport・初回boot採取・checkpoint保存/再読](docs/PHASE3-INITIAL-CHECKPOINT-PREPARATION.md)を合成fixtureだけでつなぎました。実記録にはないtrial IDや時刻を補わず、controller/endのpin付きstat時刻とboot/clockを照合します。実boot/private rootへはアクセスせず、即時再起動も依頼しません。次のcheckpoint限定承認文面はまだ案で、新試行承認とは別です。通常CLI封印・旧消費済み状態・[実測上の不足](docs/PHASE3-RECOVERY-PREFLIGHT-RESULT.md)・公開不可を維持。[復旧準備](docs/PHASE3-RESTART-PREPARATION.md)と[タグfixture](docs/PHASE3-TAGGING-FIXTURE.md)も参照。以下は各段階の履歴です。
+**現在：DB復旧と独立した手動タグ経路をレビュー待ち。** [公式rate/RFCに基づく整理](docs/PHASE3-RATE-RECOVERY-DECISION.md)では旧HTTP/Retry-After不明を解消できず、現実装の再照会は保留。今は再起動を求めません。[手動fallback](docs/PHASE3-MANUAL-TAGGING.md)は本人確認済みのローカルrecordとTOC/source pinからコピーだけにタグを書く設計で、MusicBrainz一致・MBIDを偽装しません。検証は合成silence/架空recordのみ、通常manual-tag/tag/metadata CLIは封印。実private root/元音声/実metadata/bootには触れず、旧消費済み状態とAR/CTDB not-run/review-required/公開不可を維持。以下は各段階の履歴です。
 
 今回のPhase 3は、独立TOCからMusicBrainz Disc IDを計算し、架空のAPI応答から候補を厳格に判定する内部APIまでです。日本語・artist credits・複数discを保持し、曖昧・欠落・危険なWindows名は保留します。実サービスへの照会、実音声の読取り、カバー取得、タグ書込みはまだ行いません。[設計・一次資料・再現テスト・未検証点](docs/PHASE3-METADATA-SLICE.md)を参照。check/buildと242テストが合格しました。メタデータが一意でもAR/CTDB not-run、総合review-required、公開不可は変わりません。
 

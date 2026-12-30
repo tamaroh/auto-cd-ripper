@@ -1,5 +1,7 @@
 # Phase 3：通常再起動前のcheckpoint準備
 
+後続reviewの現判断は[rate/復旧判断](PHASE3-RATE-RECOVERY-DECISION.md)。旧HTTP/Retry-After不明が残るため、今このcheckpoint承認や再起動を本人へ依頼しない。以下は準備履歴であり、実操作の承認ではない。
+
 b9cb5cbレビュー後、初回採取までを最小の独立sliceで接続。**実環境への問い合わせ・書込みはまだ一切行っていない。** fake bootと新規合成11曲silence/架空の過去検証記録だけを使用。通常CLIは封印、checkpointも非実行。本人への承認質問・再起動依頼はこのレビュー後にちゃこが調整する。
 
 ## 確認した実schema

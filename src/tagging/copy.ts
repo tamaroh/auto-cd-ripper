@@ -8,13 +8,15 @@ import {verifyFlac,type FlacTools} from '../verification.js';
 import type {ProcessRunner,RunOptions} from '../process.js';
 import type {AudioCheck} from '../model.js';
 import {planTags,tagText,checkReadback,type TagSelection} from './plan.js';
+import {planManualTags,type ManualSelection} from './manual-record.js';
 
-export interface CopyTagRequest extends TagSelection {
+export interface CopyTagStorage {
   policy:'A';storageReadOffsetSamples:0;external:'not-run';ctdb:'not-run';
   privateRoot:string;jobName:string;sources:{track:number;file:string;sha256:string}[];
   tools:FlacTools;toolPins:{file:string;sha256:string}[];
 }
-export interface CopyTagPorts {rootGate:DedicatedRoot;runner:ProcessRunner;signal?:AbortSignal;copy?:(source:string,destination:string,signal:AbortSignal)=>Promise<void>}
+export type CopyTagRequest=CopyTagStorage&(TagSelection|ManualSelection);
+export interface CopyTagPorts {rootGate:DedicatedRoot;runner:ProcessRunner;signal?:AbortSignal;copy?:(source:string,destination:string,signal:AbortSignal)=>Promise<void>;manualRecordGuard?:(signal:AbortSignal)=>Promise<void>}
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const nested=(parent:string,child:string)=>{const r=path.relative(parent.toLowerCase(),child.toLowerCase());return !r||!r.startsWith('..'+path.sep)&&r!=='..'&&!path.isAbsolute(r);};
 function healthy(a:AudioCheck,track:number,samples:number):void {
@@ -44,8 +46,14 @@ export async function tagCopies(request:CopyTagRequest,ports?:CopyTagPorts):Prom
   const timer=setTimeout(()=>c.abort('deadline'),120000),signal=c.signal;
   let job:string|undefined,ownedJob=false,uncertain=false;
   try{
-    const r=structuredClone(request),plan=planTags(r);signal.throwIfAborted();
+    const r=structuredClone(request),manual='manual' in r;
+    if(manual&&('lookup' in r||'release' in r||'adopt' in r))throw Error('Manual/lookup provenance cannot be mixed');
+    if(manual&&!ports.manualRecordGuard)throw Error('Pinned manual record guard required');
+    const guardRecord=async()=>{signal.throwIfAborted();if(manual)await ports.manualRecordGuard!(signal);signal.throwIfAborted();};
+    const plan=manual?planManualTags(r,r.sources):planTags(r);signal.throwIfAborted();
+    const metadata=manual?{provenance:'manual-review',recordSHA256:r.manual.recordSHA256,userConfirmed:true,musicBrainz:'not-run'}:{provenance:'exact-discid-candidate'};
     if(r.policy!=='A'||r.storageReadOffsetSamples!==0||r.external!=='not-run'||r.ctdb!=='not-run'||!/^tag-fixture-[a-f0-9]{32}$/.test(r.jobName))throw Error('Unsupported tagging scope');
+    await guardRecord();
     if(r.sources.length!==plan.length||new Set(r.sources.map(s=>path.resolve(s.file).normalize('NFC').toUpperCase())).size!==plan.length||
       r.sources.some((s,i)=>s.track!==i+1||!path.isAbsolute(s.file)||!s.file.endsWith('.flac')||nested(path.dirname(s.file),r.privateRoot)||nested(r.privateRoot,s.file)))throw Error('Source/order/staging overlap');
     if(process.platform==='win32'&&path.dirname(r.tools.flac).toLowerCase()!==path.dirname(r.tools.metaflac).toLowerCase())throw Error('Use the single verified FLAC runtime directory');
@@ -58,12 +66,12 @@ export async function tagCopies(request:CopyTagRequest,ports?:CopyTagPorts):Prom
     job=path.join(parent,r.jobName);if(job.length+Math.max(40,...plan.map(p=>p.outputName.length+7))>250)throw Error('Tag staging path exceeds conservative Windows limit');
     await mkdir(job,{mode:0o700});ownedJob=true;await plain(job); // Existing/partial jobs are retained and never adopted.
     const save=(name:string,value:unknown)=>writeNew(path.join(job!,name),value);
-    await save('request.json',r);await save('plan.json',plan);
+    await save('request.json',r);await save('plan.json',plan);await save('metadata-provenance.json',metadata);
     const run:ProcessRunner=async(options:RunOptions)=>{
       signal.throwIfAborted();if(uncertain)throw Error('Unknown process state; no further native calls');
       await ports.rootGate.verify(root,signal);await plain(job!);
       for(const t of tools)if(!same(await snapshot(t.file,signal),t))throw Error('Tool/runtime changed');
-      signal.throwIfAborted();
+      await guardRecord();
       try{const result=await ports.runner({...options,cwd:job!,signal,timeoutMs:Math.min(options.timeoutMs,30000)});if(!result.safeToReleaseLock)uncertain=true;return result;}
       catch(e){uncertain=true;throw e;}
     };
@@ -103,8 +111,8 @@ export async function tagCopies(request:CopyTagRequest,ports?:CopyTagPorts):Prom
     for(const [i,s] of r.sources.entries())if(!same(before[i],await snapshot(s.file,signal)))throw Error('Source changed at final gate');
     for(const output of outputs)if(!same(output,await snapshot(output.file,signal)))throw Error('Tagged copy changed at final gate');
     if(!same((await readdir(audio)).sort(),plan.map(p=>p.outputName).sort()))throw Error('Unexpected/partial tagged output');
-    signal.throwIfAborted();await save('result.json',{status:'review-required',tracks:plan.length,sourceUnchanged:true,external:'not-run',ctdb:'not-run',publicationImplemented:false});
-    signal.throwIfAborted();return report('review-required',plan.length);
+    await guardRecord();await save('result.json',{status:'review-required',tracks:plan.length,sourceUnchanged:true,metadata,external:'not-run',ctdb:'not-run',publicationImplemented:false});
+    await guardRecord();return report('review-required',plan.length);
   }catch{
     if(job&&ownedJob){try{await plain(job);await writeNew(path.join(job,uncertain?'recovery-required.json':'failure.json'),{status:'failed',processUncertain:uncertain,publicationImplemented:false});}catch{/* Preserve occupied/partial files. */}}
     return report(signal.aborted&&signal.reason==='cancel'&&!uncertain?'stopped':'failed');

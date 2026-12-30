@@ -8,6 +8,10 @@ export interface TagSelection {
   adopt:{releaseId:string;discNumber:number};outputNames:string[];
 }
 export interface PlannedTrack {track:number;expectedSamples:number;outputName:string;tags:[string,string][]}
+export function validateOutputNames(names:string[],count:number):void {
+  if(!Array.isArray(names)||names.length!==count||componentCollisions(names))throw Error('Output name count/case/Unicode collision');
+  for(const name of names)if(typeof name!=='string'||windowsComponentIssues(name).length||!name.endsWith('.flac')||name.length>100||name.startsWith('-'))throw Error('Unsafe explicit Windows FLAC basename');
+}
 /** Replay strict resolution, then explicitly adopt one release/medium. Display tags never become paths. */
 export function planTags(input:TagSelection):PlannedTrack[] {
   const identity=discIdentity(input.toc),candidates=inspectDiscLookup(identity,input.lookup);
@@ -17,12 +21,7 @@ export function planTags(input:TagSelection):PlannedTrack[] {
   const resolution=resolveRelease(identity,releaseId,input.release),m=resolution.selected;
   if(resolution.status!=='resolved'||!m||resolution.mediumCandidates.length!==1||m.discNumber!==input.adopt.discNumber)
     throw Error('One exact complete medium must be explicitly adopted');
-  if(!Array.isArray(input.outputNames)||input.outputNames.length!==m.tracks.length||componentCollisions(input.outputNames))
-    throw Error('Output name count/case/Unicode collision');
-  for(const name of input.outputNames){
-    if(typeof name!=='string'||windowsComponentIssues(name).length||!name.endsWith('.flac')||name.length>100||name.startsWith('-'))
-      throw Error('Unsafe explicit Windows FLAC basename');
-  }
+  validateOutputNames(input.outputNames,m.tracks.length);
   const display=(credits:typeof m.credits)=>credits.map(c=>c.name+c.joinphrase).join('');
   return m.tracks.map((t,index)=>({track:t.position,expectedSamples:identity.toc.tracks[index]!.expectedSamples,outputName:input.outputNames[index]!,tags:[
     ['ALBUM',m.title],['TITLE',t.title],['ARTIST',display(t.credits)],['ALBUMARTIST',display(m.credits)],
