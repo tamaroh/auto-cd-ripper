@@ -12,6 +12,8 @@ f0b46ddのレビュー後、固定専用rootのread-only Windows検査、単調�
 
 その後、本人が08:48 JSTに限定試験Aを承認。**新規LocalAppData rootだけ**のACLを限定し、root／子dir／空fileの秘密性を確認しました。許可済み11曲の原本不変・hash/manifest/TOC照合とprivate request準備も完了。[承認済み準備結果と一度だけの入口](docs/PHASE3-AUTHORIZED-PREPARATION.md)を参照。check/build／366テスト合格。SIGINTと最大2 GETのscoped CLIを追加していますが、review-token未作成で保持中。実GETは0件のまま、Dotの短いレビュー待ちです。
 
+bcac8f3レビューと本人のこのチャットでの直接承認後、一度だけbuilt CLIを起動しました。[実測結果](docs/PHASE3-FIRST-LOOKUP-RESULT.md)：最初のrequest処理が5秒期限で停止、HTTP status／候補は未取得、exit 1。実送信件数は不明（上限1 GET）、原本不変。証拠・once状態・recovery leaseを保全し、再試行せず停止しています。コードは変更せず、前回366テストを今回の実通信合格と扱いません。
+
 最初の実装は、機器・独立TOC確認、単曲プロセス、全FLACデコードと長さ検査、新規ローカルstagingと停止・保全です。タグ付け、排出、監視・常駐化、SMB／Navidromeへの公開は未実装です。オンライン外部照合もこの初回sliceにはなく、実rip/validateがローカル検査に合格してもreview-requiredを返します。
 
 ## 準備と確認

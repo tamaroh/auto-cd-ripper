@@ -141,6 +141,12 @@ Generic metadata commands remain sealed. Scoped authorized-prepare/run require p
 
 check/build/366 tests pass, 16 additional. Actual GET count is zero, release and run-once markers absent. [Preparation result and operating contract](PHASE3-AUTHORIZED-PREPARATION.md) define the next short reviewer check and already-approved trial. No further human approval is needed unless scope/conditions change; no live GET in this update. Quality A/fresh AR/CTDB not-run/review-required/no publication and all later-phase restrictions remain unchanged.
 
+### 7.5 First authorized trial result (not acceptance)
+
+After bcac8f3 review and direct user confirmation in this chat, one built trial was invoked with all source/runtime/private-root/input gates satisfied. The first request pipeline hit its 5-second deadline. No HTTP status or release candidate was obtained, resolution is unavailable and native exit is 1. One intent exists; actual wire transmission is unconfirmed, with an upper bound of one GET. The 5-second budget includes local validation/rate/evidence as well as network work, so this does not establish an API/network-only cause.
+
+Original source/manifest/settings snapshots remain unchanged and the process is confirmed closed. Private evidence, consumed release/once state and conservative MusicBrainz recovery lease remain. No usable complete receipt, retry, unlock, timeout adjustment or additional query in this task. [Detailed non-identifying record](PHASE3-FIRST-LOOKUP-RESULT.md). Phase 3 remains incomplete; historical synthetic 366-test success is not a live-service pass. Quality/publication restrictions stay unchanged.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.

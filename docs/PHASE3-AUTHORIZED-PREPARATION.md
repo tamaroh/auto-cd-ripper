@@ -1,5 +1,7 @@
 # Phase 3：A承認後のprivate準備と一度だけの照会入口
 
+履歴：以下はbcac8f3での準備完了記録。その後の一度だけの試験は[結果](PHASE3-FIRST-LOOKUP-RESULT.md)を参照。現在はrelease/onceを消費しrecovery leaseを保全した状態で、以下の起動計画を再実行しない。
+
 ## 承認と今回の境界
 
 本人が2026-12-30 08:48 JSTにAを選択したとDotから連絡：新規ログ専用rootだけのACLを本人／SYSTEM／Administratorsに限定し、昨日の許可済み同一CDのDisc IDと、必要な一意release MBIDだけをMusicBrainzへ最大2 GETする限定試験を承認。3ea8854レビュー後の今回の指示は**実GET直前まで準備して停止**。root・入口・準備の短いレビュー後に、同じAの範囲で起動する。追加の人間承認待ちとはしない。
