@@ -175,6 +175,14 @@ After 6047f3a review, the authorized same-root inspection projects only selected
 
 Candidate next step is a user-controlled normal reboot plus separately scoped read-only boot/old-trial-time comparison and incomplete-record/pin reconciliation. This proposal neither reboots nor grants a new trial. Native successor-generation/lease/once and durable journal/stop-proof implementation still need review. [Non-identifying measured record and remaining gates](PHASE3-RECOVERY-PREFLIGHT-RESULT.md). Normal CLI/quality/publication restrictions stay unchanged.
 
+### 7.10 Restart preparation (fake boot/new test roots only)
+
+Use an independently reviewed pre-shutdown checkpoint binding the old boot event identity/times, controller/end times and complete inventory pin. A later full-boot observation must corroborate the old boot record, have newer event IDs/times, match CIM/uptime and retain complete clock evidence. Fast Startup/resume/same boot, unknown/changed clock, absent checkpoint/log/record consistency are rejected. The boot probe is injected-only and has never queried the real system in this slice. Prior-boot termination does not establish past-write durability.
+
+Keep historical wire/HTTP/clock unknowns unchanged. Respect known finite rate/Retry-After bounds and require at least 60 seconds of stable current-boot monotonic wait; an unbounded/unknown Retry-After cannot be guessed away. A native record-only scanner verifies complete names/bytes/hash/file+directory identity and explicit source/request roles against a reviewed manifest. It cannot authenticate that manifest, substitute original-audio validation, or migrate the old legacy schema silently.
+
+One fixed root-global preparatory gate precedes new consent and receipt, all exclusive append/file sync/readback. Old lease/once/claim/evidence stay untouched. New trial/approval IDs, scope, expiry and review pin are required; receipt reread needs a separately retained identity/pin and verifies gate/approval identities. Partial/duplicate/competition/observed replacement/clock change fail closed, with no cleanup. All receipts executable=false; normal CLI and legacy MusicBrainzLease are unchanged. Shared-root cooperating runners still require reviewed guard/launch/once integration, Windows privacy/boot validation and fresh direct user consent. [Preparation and remaining steps](PHASE3-RESTART-PREPARATION.md).
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.
