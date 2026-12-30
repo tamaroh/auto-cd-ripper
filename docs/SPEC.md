@@ -169,6 +169,12 @@ Require pinned source files and existing official tools/runtime, full independen
 
 Only fixture-injected ports are available; normal tag command returns disabled before reads. This does not accept real metadata receipts, open old evidence or query services. Fixture root privacy is a fake proof; no real-root/ACL or real-audio tagging validation is claimed. Quality A, fresh AR/CTDB not-run, review-required/no publication and recovery blockers remain unchanged. [Tagging fixture evidence and limits](PHASE3-TAGGING-FIXTURE.md).
 
+### 7.9 Limited read-only recovery preflight result (not a grant)
+
+After 6047f3a review, the authorized same-root inspection projects only selected controller/preflight/end-record scalars, reads finite rate time and lease stat time, and counts record names. It does not read source files or metadata-payload files, interpret individual hash values, compare input pins, query current processes/boot, or write/remove any private record. Parent exit/stdio closure is recorded; complete process-instance/owned-I/O/descendant/pending-write/boot/clock-continuity proof is absent. A rate bound elapsed by current wall time does not prove continuity or complete Retry-After/history binding. Recovery remains blocked, old wire unknown/upper bound 1 retained, no complete receipt or new trial authorization.
+
+Candidate next step is a user-controlled normal reboot plus separately scoped read-only boot/old-trial-time comparison and incomplete-record/pin reconciliation. This proposal neither reboots nor grants a new trial. Native successor-generation/lease/once and durable journal/stop-proof implementation still need review. [Non-identifying measured record and remaining gates](PHASE3-RECOVERY-PREFLIGHT-RESULT.md). Normal CLI/quality/publication restrictions stay unchanged.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.
