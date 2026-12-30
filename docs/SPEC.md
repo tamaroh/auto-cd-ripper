@@ -183,6 +183,14 @@ Keep historical wire/HTTP/clock unknowns unchanged. Respect known finite rate/Re
 
 One fixed root-global preparatory gate precedes new consent and receipt, all exclusive append/file sync/readback. Old lease/once/claim/evidence stay untouched. New trial/approval IDs, scope, expiry and review pin are required; receipt reread needs a separately retained identity/pin and verifies gate/approval identities. Partial/duplicate/competition/observed replacement/clock change fail closed, with no cleanup. All receipts executable=false; normal CLI and legacy MusicBrainzLease are unchanged. Shared-root cooperating runners still require reviewed guard/launch/once integration, Windows privacy/boot validation and fresh direct user consent. [Preparation and remaining steps](PHASE3-RESTART-PREPARATION.md).
 
+### 7.11 Exact legacy import and first checkpoint (synthetic only)
+
+The reviewed bcac8f3 failed-once layout has no trialId/createdAt fields in its controller; ended evidence is raw ProcessResult. Import that exact schema and its file-stat times, not the earlier normalized journal fixture schema. Bind root identity, externally pinned session/prepared request, context hash, preflight/source snapshots, prepared receipt/invocation, actual job/claim formula, lease PID and rate. Reuse read-only bindInput/current-file hashes; no audio decode or new music is involved. Unknown/mixed/partial schemas fail closed. Historical wire/HTTP/clock and unknown Retry-After stay unknown, not reconstructed from the timeout.
+
+Provide an injected initial boot probe with prior-record fields zero, then capture one exclusive boot-checkpoint-v1.json only after two stable validated full-boot observations and unchanged legacy/source binding. Require old boot start<=controller stat time<=end stat time<=old observation; old/new Fast Startup, unknown clock/log/order are rejected. Checkpoint is executable=false with payload hash/self file identity, file sync and reread against the same legacy inventory/source pins. Reopen refuses changed identity/payload or partial state. It does not modify the recovery journal, old records or trial authorization. Runtime/source/ACL/boot validity still needs separately authorized real checks, and no public output may include private fields.
+
+[Schema map, fixture verification and draft one-time checkpoint-only approval](PHASE3-INITIAL-CHECKPOINT-PREPARATION.md). Normal CLI and all later-phase restrictions remain unchanged. Checkpoint approval is not real-query approval.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.

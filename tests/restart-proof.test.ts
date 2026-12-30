@@ -4,13 +4,13 @@ import {normalProcess} from './helpers.js';
 const p='a'.repeat(64);
 function fixture(){
   const boot:BootObservation={bootMs:100000,observedMs:200000,uptimeMs:100000,startRecord:200,bootRecord:201,bootType:0,clockChanges:0,logComplete:true,priorStartRecord:10,priorStartMs:1000};
-  const previous:BootCheckpoint={startRecord:10,bootRecord:11,bootMs:1000,observedMs:10000,controllerMs:2000,endedMs:5000,inventoryPin:p,trusted:true};
+  const previous:BootCheckpoint={startRecord:10,bootRecord:11,bootMs:1000,observedMs:10000,controllerMs:2000,endedMs:5000,inventoryPin:p,trusted:true,clockState:'verified',bootType:0};
   return {boot,previous};
 }
 test('new full boot plus reviewed old checkpoint proves old-boot stop, never prior write durability',()=>{
   const {boot,previous}=fixture();expect(proveRestart(boot,previous,p)).toEqual({priorBootStopped:true,writesDurable:false});
 });
-test.each(['fast-startup','hibernate','same-boot','clock-event','clock-drift','missing-log','lost-old-record','old-record-mismatch','untrusted-checkpoint','wrong-inventory','controller-after-end','end-after-checkpoint'])('restart fails closed: %s',kind=>{
+test.each(['fast-startup','hibernate','same-boot','clock-event','clock-drift','missing-log','lost-old-record','old-record-mismatch','untrusted-checkpoint','wrong-inventory','controller-after-end','end-after-checkpoint','controller-before-boot','old-clock-unknown','old-fast-startup'])('restart fails closed: %s',kind=>{
   const {boot,previous}=fixture();
   if(kind==='fast-startup')boot.bootType=1;if(kind==='hibernate')boot.bootType=2;
   if(kind==='same-boot'){boot.startRecord=10;boot.bootRecord=11;}
@@ -19,6 +19,7 @@ test.each(['fast-startup','hibernate','same-boot','clock-event','clock-drift','m
   if(kind==='old-record-mismatch')boot.priorStartMs=2000;if(kind==='untrusted-checkpoint')previous.trusted=false;
   if(kind==='wrong-inventory')previous.inventoryPin='b'.repeat(64);
   if(kind==='controller-after-end')previous.controllerMs=6000;if(kind==='end-after-checkpoint')previous.endedMs=11000;
+  if(kind==='controller-before-boot')previous.controllerMs=999;if(kind==='old-clock-unknown')previous.clockState='unknown';if(kind==='old-fast-startup')previous.bootType=1;
   expect(()=>proveRestart(boot,previous,p)).toThrow();
 });
 test('known rate and Retry-After are honored, unknown bound is not guessed',()=>{
