@@ -57,7 +57,7 @@ test.each(['redirect','different-url','500','gzip','location','length','header',
     if(kind==='json'){o.headers={'content-type':'application/json'};o.body=stream(Buffer.from('{broken'));}
     return response(r,f.lookup,o);
   };
-  const p=new MusicBrainzCandidates(port,new RateGate()).lookup(f.toc);await vi.advanceTimersByTimeAsync(0);const result=await p;
+  const p=new MusicBrainzCandidates(port,new RateGate()).lookup(f.toc);await vi.advanceTimersByTimeAsync(300);const result=await p;
   expect(result.resolution).toMatchObject({status:'unavailable',selected:null});expect(calls).toBe(1);
   expect(result.evidence[0]!.rawBody.length).toBeLessThanOrEqual(MB_MAX_BYTES);
 });
@@ -74,14 +74,15 @@ test('429/503 never auto-retry; shared gate honors Retry-After before a manual n
     times.push(performance.now());return response(r,{},times.length===1?{status:503,headers:{'retry-after':'5'}}:{});
   },new RateGate());
   const a=http.get(exactRequest(f.identity.id));await vi.advanceTimersByTimeAsync(0);expect((await a).status).toBe(503);expect(times).toHaveLength(1);
-  const b=http.get(exactRequest(f.identity.id),undefined,10000);await vi.advanceTimersByTimeAsync(4999);expect(times).toHaveLength(1);
+  const b=http.get(exactRequest(f.identity.id),undefined,5000);await vi.advanceTimersByTimeAsync(4999);expect(times).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(2);expect((await b).status).toBe(200);expect(times[1]!-times[0]!).toBeGreaterThanOrEqual(5000);
 });
 test('rate wait has a bounded deadline and a cancelled queued request is never sent later',async()=>{
   const f=metadataFixture();let calls=0;
   const http=new MbHttp(async r=>{calls++;return response(r,{},calls===1?{status:429,headers:{'retry-after':'unknown'}}:{});},new RateGate());
   const a=http.get(exactRequest(f.identity.id));await vi.advanceTimersByTimeAsync(0);await a;
-  const p=http.get(exactRequest(f.identity.id),undefined,50).catch(e=>e);await vi.advanceTimersByTimeAsync(51);
+  const overall=new AbortController();setTimeout(()=>overall.abort('deadline'),50);
+  const p=http.get(exactRequest(f.identity.id),overall.signal,5000).catch(e=>e);await vi.advanceTimersByTimeAsync(51);
   expect(await p).toBeInstanceOf(MetadataIoError);await vi.advanceTimersByTimeAsync(60000);expect(calls).toBe(1);
 });
 test.each(['http-date','long-seconds'])('Retry-After %s never truncates the server cooldown or overflows timers',async kind=>{
@@ -89,7 +90,8 @@ test.each(['http-date','long-seconds'])('Retry-After %s never truncates the serv
   const retry=kind==='http-date'?new Date(Date.now()+7200000).toUTCString():'9999999999';
   const http=new MbHttp(async r=>{calls++;return response(r,{}, {status:503,headers:{'retry-after':retry}});},new RateGate());
   const a=http.get(exactRequest(f.identity.id));await vi.advanceTimersByTimeAsync(0);await a;
-  const b=http.get(exactRequest(f.identity.id),undefined,50).catch(e=>e);await vi.advanceTimersByTimeAsync(51);
+  const overall=new AbortController();setTimeout(()=>overall.abort('deadline'),50);
+  const b=http.get(exactRequest(f.identity.id),overall.signal,5000).catch(e=>e);await vi.advanceTimersByTimeAsync(51);
   expect(await b).toBeInstanceOf(MetadataIoError);expect(calls).toBe(1);
 });
 test.each(['transport','body'])('noncooperative %s is bounded, blocks further I/O and preserves evidence',async kind=>{
@@ -101,7 +103,7 @@ test.each(['transport','body'])('noncooperative %s is bounded, blocks further I/
       return:async()=>await new Promise<IteratorResult<Uint8Array>>(()=>{}),
     };}}});
   },gate);
-  const p=client.lookup(f.toc,undefined,50);await vi.advanceTimersByTimeAsync(51);const r=await p;
+  const p=client.lookup(f.toc,undefined,50);await vi.advanceTimersByTimeAsync(301);const r=await p;
   expect(r.ioUncertain).toBe(true);expect(r.resolution.selected).toBeNull();
   const p2=client.lookup(f.toc);await vi.advanceTimersByTimeAsync(0);expect((await p2).ioUncertain).toBe(true);expect(calls).toBe(1);
   if(kind==='body')expect(r.evidence[0]!.rawBody).toEqual(Buffer.from('prefix'));

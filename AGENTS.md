@@ -35,7 +35,7 @@ Build a native Windows unattended audio-CD ingestion orchestrator for Dell DW316
 
 ## Current task for Codex
 
-Record only this failed one-shot result in the same draft PR #4 and STOP. The old private launch plans are consumed history, not permission to rerun. outputs/.phase3-live-local.json points to private evidence, now trialState=consumed-recovery; never print/copy its values or real metadata/IDs/hashes/paths/logs. No new request, code/time-limit change, cleanup/unlock or reset in this task. A follow-up may review deadline separation/observability offline, but needs a new scoped instruction. Keep source immutable, fresh AR/CTDB not-run, quality A/review-required/no publication. No merge.
+Dot reviewed d294870 and authorized an OFFLINE-only deadline/observability fix. Separate local hash/ACL/rate/intent/evidence work from the actual HTTP maximum 5-second budget; retain the whole-session 120-second deadline and bounded close grace. Test only invented metadata, fake transport and synthetic non-music fixtures. Ordinary metadata commands, including authorized-prepare/run, are sealed before private input access. DO NOT read/write the actual private root, historical evidence, original 11 tracks or metadata, or the local private pointer/launch plan. Consumed release/once/claim/recovery lease stay untouched: no unlock, cleanup, reset, other-root retry or real HTTP. The old failure cause remains unconfirmed. See docs/PHASE3-DEADLINE-SEPARATION.md. Update the same draft PR #4 and STOP for review; quality A/fresh AR/CTDB not-run/review-required/no publication and all later-phase restrictions remain unchanged.
 
 See `docs/PLAN.md` for phase acceptance criteria and `docs/SPEC.md` for desired behavior.
 

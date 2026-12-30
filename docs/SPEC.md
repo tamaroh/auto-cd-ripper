@@ -147,6 +147,14 @@ After bcac8f3 review and direct user confirmation in this chat, one built trial 
 
 Original source/manifest/settings snapshots remain unchanged and the process is confirmed closed. Private evidence, consumed release/once state and conservative MusicBrainz recovery lease remain. No usable complete receipt, retry, unlock, timeout adjustment or additional query in this task. [Detailed non-identifying record](PHASE3-FIRST-LOOKUP-RESULT.md). Phase 3 remains incomplete; historical synthetic 366-test success is not a live-service pass. Quality/publication restrictions stay unchanged.
 
+### 7.6 Offline deadline separation (draft review)
+
+After d294870 review, separate local preflight/hash/ACL/rate/intent and response persistence from the actual transport deadline. Retain the 120-second overall session deadline; start HTTP's maximum 5 seconds at transport invocation through bounded body/owned-I/O closure, with at most 250 ms closure grace on interruption. Native HTTPS retains its independent 5-second/250-ms safeguards. Local work is still cancellable/overall-bounded; uncertain workers or storage retain recovery. No later request may proceed before response and observation evidence are durably saved.
+
+Record preflight, transport invocation, response, confirmed/unknown closure and persistence as non-identifying stage observations. Intent is not wire transmission proof; started transport has wireState=unknown even after a response. New response/receipt format 2 requires complete stage evidence plus existing raw-response/source checks and candidate replay. Old receipt versions cannot be accepted by this reader; nothing is migrated or changed in the actual historical evidence.
+
+Normal metadata CLI, including authorized-prepare/run, is sealed before private input reads; injected fake ports exercise the workflow only. This update does not read/write the actual private root, historical evidence, original audio or real metadata, release/once/claim/lease state, nor issue HTTP. Historical failure/root cause and consumed recovery state remain unchanged. [Regression evidence and unverified limits](PHASE3-DEADLINE-SEPARATION.md). Quality A, fresh AR/CTDB not-run, review-required and no publication stay independent.
+
 ## 8. Open questions / decisions for later
 
 1. freaccmd 1.1.7 is conditionally selected for the single-DW316 manual scope; broader media/device/lifecycle support remains to verify before unattended use.

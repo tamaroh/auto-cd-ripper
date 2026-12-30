@@ -1,5 +1,7 @@
 # Phase 3：一度だけの照会結果（期限停止）
 
+これはd294870時点の実試行の履歴です。その後の[オフライン期限分離](PHASE3-DEADLINE-SEPARATION.md)では実private root・この証拠・元音声を読み書きせず、再照会もしていません。下記の原因未確定・実wire件数不明・消費済み保全状態を変更しません。
+
 2026-12-30、Dotがbcac8f3をレビュー。最初の起動申請は自動承認レビューが本人の外部送信承認を確認できず、CreateProcess前に拒否した。この時点ではGETもrelease/onceもなかった。その後、本人がこのチャットで同じCDのDisc IDと一意候補release MBIDのみ、MusicBrainz公式APIへ最大2 GET、音声/hash/CRC/path/log送信なしを直接承認。正規フローで一度だけbuilt metadata-authorized-runを実行した。
 
 ## 非識別の実測

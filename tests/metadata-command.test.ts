@@ -192,7 +192,7 @@ test('service 503 persists long cooldown and retains lease for review',async()=>
   const s=await setup();expect(await s.run({transport:async p=>({status:503,url:p.url,headers:{'retry-after':'60'},body:(async function*(){})()})})).toBe(1);
   const rate=JSON.parse(await readFile(path.join(s.privateRoot,'control','rate.json'),'utf8'));expect(rate.notBefore).toBeGreaterThan(Date.now()+59000);
   const job=(await s.jobs())[0]!,result=JSON.parse(await readFile(path.join(job,'result.json'),'utf8'));
-  expect(result.candidateStatus).toBe('unavailable');expect(result.status).toBe('review-required');
+  expect(result.candidateStatus).toBe('unavailable');expect(result.status).toBe('failed');
   expect(await readdir(path.join(s.privateRoot,'control'))).toContain('musicbrainz.lease');
 });
 
@@ -284,7 +284,7 @@ test('clock jump after fake response retains lease instead of shortening spacing
   expect(s.calls).toHaveLength(1);expect(await readdir(path.join(s.privateRoot,'control'))).toContain('musicbrainz.lease');
 });
 
-test.each(['missing-response','truncated-receipt','truncated-response','missing-intent','failure','recovery','incomplete-list','candidate-resealed'])('receipt rejects %s even without trusting existence alone',async kind=>{
+test.each(['missing-response','truncated-receipt','truncated-response','missing-intent','failure','recovery','incomplete-list','candidate-resealed','missing-observation','unknown-observation-resealed','downgraded-evidence'])('receipt rejects %s even without trusting existence alone',async kind=>{
   const s=await setup();expect(await s.run()).toBe(2);const job=(await s.jobs())[0]!;
   if(kind==='missing-response')await unlink(path.join(job,'response-1.json'));
   if(kind==='missing-intent')await unlink(path.join(job,'intent-2.json'));
@@ -296,6 +296,18 @@ test.each(['missing-response','truncated-receipt','truncated-response','missing-
     const c=JSON.parse(await readFile(path.join(job,'candidate.json'),'utf8'));c.resolution.selected.title='invented different album';await s.save(job,'candidate.json',c);
     const r=JSON.parse(await readFile(path.join(job,'completed.json'),'utf8')),b=await readFile(path.join(job,'candidate.json'));
     Object.assign(r.files.find((f:{name:string})=>f.name==='candidate.json'),{sha256:digest(b),bytes:b.length});await s.save(job,'completed.json',r);
+  }
+  if(kind==='missing-observation'){
+    await unlink(path.join(job,'observation-1.json'));
+    const r=JSON.parse(await readFile(path.join(job,'completed.json'),'utf8'));
+    r.files=r.files.filter((f:{name:string})=>f.name!=='observation-1.json');await s.save(job,'completed.json',r);
+  }
+  if(kind==='unknown-observation-resealed'||kind==='downgraded-evidence'){
+    const name=kind==='downgraded-evidence'?'response-1.json':'observation-1.json';
+    const value=JSON.parse(await readFile(path.join(job,name),'utf8'));
+    if(kind==='downgraded-evidence')value.formatVersion=1;else value.closure='unknown';await s.save(job,name,value);
+    const r=JSON.parse(await readFile(path.join(job,'completed.json'),'utf8')),b=await readFile(path.join(job,name));
+    Object.assign(r.files.find((f:{name:string})=>f.name===name),{sha256:digest(b),bytes:b.length});await s.save(job,'completed.json',r);
   }
   await expect(readMetadataReceipt(job)).rejects.toThrow();
 });
@@ -367,4 +379,10 @@ test('canceled preparation session cannot be released if its preparation evidenc
 test('parent deadline is failed rather than a user-cancel success',async()=>{
   const s=await authorizedSetup(),controller=new AbortController();controller.abort('deadline');
   expect(await s.invoke('prepare',{signal:controller.signal})).toBe(1);expect(s.events.listenerCount('SIGINT')).toBe(0);
+});
+
+test.each(['metadata-authorized-run','metadata-authorized-prepare'])('ordinary %s is resealed before opening syntactically valid private settings',async command=>{
+  const root=await temp(),privateFile=path.join(root,'session.json');
+  const r=await runProcess({executable:process.execPath,args:[path.resolve('dist/cli.js'),command,'--settings',privateFile,'--settings-sha256','0'.repeat(64)],timeoutMs:5000});
+  expect(r.code).toBe(1);expect(r.stdout).toContain('disabled-pending-offline-review');expect(r.stdout+r.stderr).not.toContain(root);
 });

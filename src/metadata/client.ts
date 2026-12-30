@@ -1,14 +1,14 @@
 import type { Toc } from '../model.js';
 import { discIdentity } from './discid.js';
-import { exactRequest,releaseRequest,MbHttp,MetadataIoError, type MbTransport, type MbEvidence, type RateGate,type EvidenceSink } from './http.js';
+import { exactRequest,releaseRequest,MbHttp,MetadataIoError, type MbTransport, type MbEvidence, type RateGate,type EvidenceSink,type HttpLocalHooks } from './http.js';
 import { inspectDiscLookup,resolveRelease,outcome,type Resolution } from './resolve.js';
 
 export interface MetadataResult {resolution:Resolution;evidence:readonly MbEvidence[];ioUncertain:boolean}
 /** Fake-port orchestration only; no HTTP implementation, CLI, filesystem, tags or cover art. */
 export class MusicBrainzCandidates {
-  constructor(private readonly transport:MbTransport,private readonly gate?:RateGate,private readonly evidenceSink?:EvidenceSink){}
+  constructor(private readonly transport:MbTransport,private readonly gate?:RateGate,private readonly evidenceSink?:EvidenceSink,private readonly hooks:HttpLocalHooks={}){}
   async lookup(toc:Toc,signal?:AbortSignal,timeoutMs=5000):Promise<MetadataResult>{
-    const identity=discIdentity(toc), http=new MbHttp(this.transport,this.gate,this.evidenceSink);
+    const identity=discIdentity(toc), http=new MbHttp(this.transport,this.gate,this.evidenceSink,this.hooks);
     let resolution=outcome('unavailable'),ioUncertain=false;
     try{
       const lookup=await http.get(exactRequest(identity.id),signal,timeoutMs);

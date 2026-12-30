@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {MusicBrainzCandidates} from './client.js';
-import {RateGate,canonical,type MbTransport,type MbEvidence} from './http.js';
+import {RateGate,canonical,type MbTransport,type MbEvidence,type MbResponse,type MbRequest} from './http.js';
 import {bindInput,assertUnchanged,isHash,type MetadataInput} from './input.js';
 import {MetadataJob,MusicBrainzLease,directory,plain,writeNew,digest} from './private-store.js';
 import type {DedicatedRoot} from './root-policy.js';
@@ -55,14 +55,17 @@ export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):
     await writeNew(path.join(root,'claims',input.claim+'.json'),{jobDirectory:job.directory});
     await job.save('before.json',input.files);signal.throwIfAborted();
     let sequence=0,saving=false,evidenceFailed=false;
-    const persisted=new Set<number>();
+    const persisted=new Set<number>(),observed=new Set<number>();
     const saveResponse=async(e:MbEvidence,index:number)=>{
       await ports.rootGate!.verify(root,new AbortController().signal);
-      await job!.save(`response-${index}.json`,{request:e.request,sent:e.sent,status:e.status,
+      await job!.save(`response-${index}.json`,{formatVersion:2,request:e.request,sent:e.sent,status:e.status,
         bodyBase64:Buffer.from(e.rawBody).toString('base64'),bytes:e.rawBody.length,sha256:digest(e.rawBody)});
       persisted.add(index);
     };
-    const port:MbTransport=async(plan,requestSignal)=>{
+    const saveObservation=async(e:MbEvidence,index:number)=>{
+      await job!.save(`observation-${index}.json`,structuredClone(e.observation));observed.add(index);
+    };
+    const preflight=async(plan:MbRequest,requestSignal:AbortSignal)=>{
       const fixed=canonical(plan);
       await job!.save(`intent-${++sequence}.json`,{request:fixed,at:new Date().toISOString()});
       await assertUnchanged(input,requestSignal);
@@ -70,9 +73,11 @@ export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):
       await ports.rootGate!.verify(root,requestSignal);
       await assertUnchanged(input,requestSignal); // rate waiting must not make the earlier proof stale.
       requestSignal.throwIfAborted();
-      const response=await ports.transport!(fixed,requestSignal);
+    };
+    const postflight=async(response:MbResponse|undefined,localSignal:AbortSignal)=>{
+      localSignal.throwIfAborted();
       let notBefore=Date.now()+1100;
-      if(response.status===429||response.status===503){
+      if(response?.status===429||response?.status===503){
         // Persist cooldown before releasing the shared lease. Invalid/missing values back off 60 s.
         const raw=Object.entries(response.headers).find(([k])=>k.toLowerCase()==='retry-after')?.[1];
         let milliseconds=60000;
@@ -84,21 +89,25 @@ export async function metadataMain(args:string[],ports:MetadataCommandPorts={}):
       }
       // Extend after the response: slow preparation/fsync must never consume the next process's gap.
       await lease!.cooldown(notBefore);
-      return response;
+      localSignal.throwIfAborted();
     };
-    const result=await new MusicBrainzCandidates(port,new RateGate(),async e=>{
+    const result=await new MusicBrainzCandidates(ports.transport,new RateGate(),async e=>{
       saving=true;
       try{await saveResponse(e,sequence);}catch(error){evidenceFailed=true;throw error;}finally{saving=false;}
-    }).lookup(input.identity.toc,signal,5000);
-    retain=result.ioUncertain||saving||evidenceFailed;
+    },{preflight,postflight,persistObservation:async e=>{
+      saving=true;
+      try{await saveObservation(e,sequence);}catch(error){evidenceFailed=true;throw error;}finally{saving=false;}
+    }}).lookup(input.identity.toc,signal,5000);
+    retain=result.ioUncertain||saving||evidenceFailed||result.evidence.some(e=>e.observation.transportStarted&&e.observation.postflight!=='complete');
     for(let i=0;i<result.evidence.length;i++){
       if(!persisted.has(i+1)&&!saving)await saveResponse(result.evidence[i]!,i+1);
+      if(!observed.has(i+1)&&!saving)await saveObservation(result.evidence[i]!,i+1);
     }
     // Independent input/manifest hashes must still agree after all network/evidence awaits.
     await assertUnchanged(input,signal);await job.save('after.json',input.files);signal.throwIfAborted();
     await job.save('candidate.json',{resolution:result.resolution,ioUncertain:result.ioUncertain,provisional:true});
     signal.throwIfAborted();
-    status=result.ioUncertain?'failed':'review-required';
+    status=result.ioUncertain||result.resolution.status==='unavailable'?'failed':'review-required';
     await job.save('result.json',{kind:'metadata',status,candidateStatus:result.resolution.status,
       sourceUnchanged:true,external:'not-run',ctdb:'not-run',publicationImplemented:false});
     signal.throwIfAborted();

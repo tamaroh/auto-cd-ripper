@@ -27,9 +27,9 @@ const help = `auto-cd-ripper (Phase 2 manual CLI)
   metadata-prepare --source-job DIR --validation-job DIR --private-root DIR
                                   sealed pending review; private request preparation only after review
   metadata-authorized-prepare --settings FILE --settings-sha256 HASH
-                                  approved private context to pinned request; no network
+                                  sealed during offline deadline review; no private input access
   metadata-authorized-run --settings FILE --settings-sha256 HASH
-                                  held until private reviewer release; single trial, at most 2 GETs
+                                  sealed during offline deadline review; no native lookup
 
 Ctrl+C:
   rip: first Ctrl+C finishes the current track; second forces only the owned process.

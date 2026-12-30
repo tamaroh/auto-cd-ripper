@@ -31,7 +31,7 @@ function responseHeaders(response: IncomingMessage): Record<string,string> {
 
 /** Not connected to CLI/jobs. Construction/import does not initiate network activity. */
 export function musicBrainzHttps(port: HttpsRequestPort = nodeRequest): MbTransport {
-  return async (plan, signal) => {
+  return async (plan, signal,observe) => {
     const fixed = canonical(plan); // Reconstruct immutable URL/method/headers at the send boundary.
     signal.throwIfAborted();
     const url = new URL(fixed.url);
@@ -57,6 +57,7 @@ export function musicBrainzHttps(port: HttpsRequestPort = nodeRequest): MbTransp
       const finish = (uncertain: boolean) => {
         if (settled) return;
         settled = true; clean();
+        if(!uncertain)observe?.({stage:'closed'});
         if (failure || uncertain) reject(new MetadataIoError(failure?.message ?? 'HTTPS closure unconfirmed',uncertain));
         else {
           const bytes = Buffer.concat(pieces);
@@ -86,6 +87,7 @@ export function musicBrainzHttps(port: HttpsRequestPort = nodeRequest): MbTransp
         // canonical() above produces a fresh fixed plan; nothing from env/config is merged into options.
         req = port(options,response => {
           res = response;
+          observe?.({stage:'response',status:res.statusCode??null});
           res.on('error',() => stop(new Error('HTTPS response error')));
           res.on('aborted',() => stop(new Error('HTTPS response aborted')));
           res.on('close',() => {responseClosed = true; if (!ended && !stopping) stop(new Error('HTTPS response closed before EOF')); check();});

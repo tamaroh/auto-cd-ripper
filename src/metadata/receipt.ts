@@ -20,7 +20,7 @@ async function json(file:string):Promise<{value:unknown;bytes:Buffer}>{
 async function evidence(directory:string):Promise<{files:EvidenceFile[];resolution:Resolution}>{
   await plain(directory);
   const names=(await readdir(directory)).filter(n=>n!=='completed.json').sort();
-  if(required.some(n=>!names.includes(n))||names.some(n=>!required.includes(n)&&!/^(intent|response)-[12]\.json$/.test(n)))
+  if(required.some(n=>!names.includes(n))||names.some(n=>!required.includes(n)&&!/^(intent|response|observation)-[12]\.json$/.test(n)))
     throw new Error('Required evidence missing or recovery/failure/unknown file present');
   const values=new Map<string,unknown>(),files:EvidenceFile[]=[];
   for(const name of names){const r=await json(path.join(directory,name));values.set(name,r.value);files.push({name,sha256:digest(r.bytes),bytes:r.bytes.length});}
@@ -37,6 +37,12 @@ async function evidence(directory:string):Promise<{files:EvidenceFile[];resoluti
     const r=values.get(`response-${index}.json`),intent=values.get(`intent-${index}.json`);
     if(r===undefined&&intent===undefined)continue;
     const response=object(r),i=object(intent),fixed=canonical(response.request as MbRequest);
+    if(response.formatVersion===2){
+      const observation=object(values.get(`observation-${index}.json`));
+      if(observation.transportStarted!==true||observation.responseObserved!==true||observation.closure!=='confirmed'||
+        observation.preflight!=='complete'||observation.postflight!=='complete'||observation.persistence!=='complete'||observation.wireState!=='unknown')
+        throw new Error('Request stages incomplete or unknown');
+    }else throw new Error('Unsupported response evidence version');
     if(!same(i.request,fixed)||response.sent!==true||![200,404].includes(Number(response.status))||typeof response.bodyBase64!=='string')
       throw new Error('Response/intent not proven');
     const raw=Buffer.from(response.bodyBase64,'base64');
@@ -60,12 +66,12 @@ async function evidence(directory:string):Promise<{files:EvidenceFile[];resoluti
 }
 export async function sealMetadataReceipt(directory:string):Promise<unknown>{
   const result=await evidence(directory);
-  return {version:1,kind:'metadata-receipt',status:'review-required',files:result.files};
+  return {version:2,kind:'metadata-receipt',status:'review-required',files:result.files};
 }
 /** Reparse all finite evidence, verify hashes, and replay candidate resolution. Never trust mere file existence. */
 export async function readMetadataReceipt(directory:string):Promise<Resolution>{
   const receipt=object((await json(path.join(directory,'completed.json'))).value),current=await evidence(directory);
-  if(receipt.version!==1||receipt.kind!=='metadata-receipt'||receipt.status!=='review-required'||!same(receipt.files,current.files))
+  if(receipt.version!==2||receipt.kind!=='metadata-receipt'||receipt.status!=='review-required'||!same(receipt.files,current.files))
     throw new Error('Receipt incomplete or evidence changed');
   return current.resolution;
 }

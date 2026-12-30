@@ -6,6 +6,7 @@ import {afterEach,beforeEach,expect,test,vi} from 'vitest';
 import {musicBrainzHttps,type HttpsRequestPort} from '../src/metadata/https.js';
 import {MbHttp,RateGate,MB_MAX_BYTES,exactRequest,releaseRequest,type MbRequest} from '../src/metadata/http.js';
 import {metadataFixture,fakeId} from './metadata-helpers.js';
+import {boundedGetTrial} from '../src/metadata/authorized.js';
 
 // Event-only owned-resource doubles: no net.Socket, DNS, listener or https.request is created.
 class Owner extends EventEmitter {
@@ -174,4 +175,18 @@ test('absolute deadline also bounds pre-response/DNS wait; request error before 
   const p=musicBrainzHttps(port)(plan(),new AbortController().signal);
   const assertion=expect(p).rejects.toMatchObject({message:'HTTPS absolute deadline',uncertain:false});
   await vi.advanceTimersByTimeAsync(5000);await assertion;expect(req.closed).toBe(true);
+});
+
+test('native error with all resources closed reports confirmed closure through the budget wrapper',async()=>{
+  const h=harness();h.res.statusCode=302;
+  const http=new MbHttp(boundedGetTrial(musicBrainzHttps(h.port)),new RateGate());
+  const p=http.get(plan()).catch(e=>e);await vi.advanceTimersByTimeAsync(0);expect(await p).toMatchObject({uncertain:false});
+  expect(http.evidence[0]).toMatchObject({status:302,observation:{responseObserved:true,closure:'confirmed',wireState:'unknown'}});
+});
+
+test('overall cancel with cooperative native close is not recorded as unknown transport',async()=>{
+  const c=new AbortController(),h=harness(()=>c.abort());
+  const http=new MbHttp(musicBrainzHttps(h.port),new RateGate());
+  const p=http.get(plan(),c.signal).catch(e=>e);await vi.advanceTimersByTimeAsync(0);
+  expect(await p).toMatchObject({uncertain:false});expect(http.evidence[0]!.observation.closure).toBe('confirmed');
 });

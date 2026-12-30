@@ -5,7 +5,6 @@ import {DedicatedRoot,windowsRootProbe,windowsFileProbe,rootEvidence,type RootPr
 import {snapshot,object,isHash} from './input.js';
 import {digest,plain,writeNew} from './private-store.js';
 import {strictJson,canonical,type MbTransport} from './http.js';
-import {musicBrainzHttps} from './https.js';
 import {discIdentity} from './discid.js';
 import type {Toc} from '../model.js';
 import {metadataMain} from './command.js';
@@ -14,10 +13,10 @@ import {prepareMetadataMain} from './prepare.js';
 const scope='musicbrainz-same-disc-once',approval='user-A-2026-12-30-0848JST';
 export function boundedGetTrial(transport:MbTransport):MbTransport{
   let attempts=0;
-  return async(plan,signal)=>{
+  return async(plan,signal,observe)=>{
     const fixed=canonical(plan);signal.throwIfAborted();
     if(++attempts>2)throw new Error('Approved GET budget exceeded');
-    return transport(fixed,signal);
+    return transport(fixed,signal,observe);
   };
 }
 export interface AuthorizedPorts {
@@ -68,7 +67,9 @@ async function authorizedMain(action:'prepare'|'run',args:string[],ports:Authori
   const output=ports.output??(line=>process.stdout.write(line+'\n'));
   const report=(status:string)=>output(JSON.stringify({kind:'metadata-authorized',action,status,external:'not-run',publicationImplemented:false}));
   try{
-    const f=flags(args),root=path.dirname(f.file),expected=action==='prepare'?'context.json':'session.json';
+    const f=flags(args);
+    if(!ports.rootFactory||!ports.fileProbe||action==='run'&&!ports.transportFactory){report('disabled-pending-offline-review');return 1;}
+    const root=path.dirname(f.file),expected=action==='prepare'?'context.json':'session.json';
     if(path.basename(f.file)!==expected)throw new Error('Fixed settings filename required');
     await plain(root);const gate=(ports.rootFactory??nativeRoot)(root);await gate.verify(root,signal);
     const v=schema((await privateJson(f.file,f.pin,ports,signal)).value,root,action==='prepare'?'context':'session');
@@ -103,7 +104,7 @@ async function authorizedMain(action:'prepare'|'run',args:string[],ports:Authori
     await gate.verify(root,signal);signal.throwIfAborted();
     await writeNew(path.join(root,'run-once.json'),{version:1,scope,sessionSHA256:f.pin,maxGets:2});
     signal.throwIfAborted(); // Crash/cancel after this marker cannot automatically consume a second trial.
-    const transport=(ports.transportFactory??musicBrainzHttps)();
+    const transport=ports.transportFactory!(); // Real CLI stays sealed during this offline review slice.
     return await metadataMain(['--request',v.requestFile as string,'--request-sha256',v.requestSHA256 as string,'--private-root',root],{
       rootGate:gate,signal,output,transport:boundedGetTrial(transport),
     });
